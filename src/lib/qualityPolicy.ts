@@ -66,6 +66,11 @@ export const FRAME_WINDOW = {
   pauseMs: 400,
   /** Share of slow frames in a full window that triggers the downgrade. */
   slowShare: 0.4,
+  /**
+   * Mid only (#102): while the controller asks for frames continuously a gap above `pauseMs` is a very slow frame, not a
+   * pause — up to this long, beyond which it is a stall (debugger, frozen tab) and is dropped.
+   */
+  stallMs: 2000,
 } as const;
 
 /**
@@ -79,7 +84,7 @@ export function slowFrameMs(rate: number) {
 
 export type FrameMonitor = {
   /** Feed the time since the previous rendered frame. Returns true once when a full window was sustained slow. */
-  push(deltaMs: number, slowMs?: number): boolean;
+  push(deltaMs: number, slowMs?: number, pauseMs?: number): boolean;
   /** Call whenever frames stop being continuous (idle, paused, hidden). */
   reset(): void;
 };
@@ -90,8 +95,8 @@ export function createFrameMonitor(window: typeof FRAME_WINDOW = FRAME_WINDOW): 
   const reset = () => { frames = 0; slow = 0; };
   return {
     reset,
-    push(deltaMs, slowMs = window.slowMs) {
-      if (!Number.isFinite(deltaMs) || deltaMs <= 0 || deltaMs > window.pauseMs) { reset(); return false; }
+    push(deltaMs, slowMs = window.slowMs, pauseMs = window.pauseMs) {
+      if (!Number.isFinite(deltaMs) || deltaMs <= 0 || deltaMs > pauseMs) { reset(); return false; }
       frames += 1;
       if (deltaMs > slowMs) slow += 1;
       if (frames < window.frames) return false;

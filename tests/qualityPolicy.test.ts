@@ -116,6 +116,27 @@ describe("slow frame relative to the requested cadence (#102)", () => {
   });
 });
 
+describe("a very slow device is not a paused one (#102)", () => {
+  // Measured in the CI image on 2 CPUs: mid at 2× drew a frame every ~800 ms (Chromium) and ~400 ms (WebKit). With
+  // the #22 rule every one of those gaps was dropped as a pause and the cap never moved.
+  const crawling = Array.from({ length: FRAME_WINDOW.frames }, () => 800);
+
+  it("keeps dropping long gaps by default: the high tier's #22 rule is unchanged", () => {
+    const monitor = createFrameMonitor();
+    expect(crawling.map((delta) => monitor.push(delta)).some(Boolean)).toBe(false);
+  });
+
+  it("counts them as slow frames while frames are asked for continuously, up to a stall", () => {
+    expect(FRAME_WINDOW.stallMs).toBeGreaterThan(FRAME_WINDOW.pauseMs);
+    const monitor = createFrameMonitor();
+    const verdicts = crawling.map((delta) => monitor.push(delta, FRAME_WINDOW.slowMs, FRAME_WINDOW.stallMs));
+    expect(verdicts.lastIndexOf(true)).toBe(FRAME_WINDOW.frames - 1);
+    const stalled = createFrameMonitor();
+    const withStall = [...crawling.slice(1), FRAME_WINDOW.stallMs + 1, 800];
+    expect(withStall.map((delta) => stalled.push(delta, FRAME_WINDOW.slowMs, FRAME_WINDOW.stallMs)).some(Boolean)).toBe(false);
+  });
+});
+
 describe("frame monitor", () => {
   const feed = (deltas: number[]) => {
     const monitor = createFrameMonitor();

@@ -50,6 +50,13 @@ A slow frame is judged against the cadence asked for (`slowFrameMs`): half again
 high tier keeps 50 ms at 30 and 60 fps; at the 15 fps idle cadence of mid a frame comes every 67 ms by design, and
 with a fixed 50 ms every idle phone would have reached the floor (#102).
 
+In mid a long gap is not always a pause (#102). In the CI image on 2 CPUs (software rasterizer) mid at 2× drew a frame
+every ~800 ms in Chromium and ~400 ms in WebKit, and the 400 ms pause rule dropped every one of those gaps: the cap
+never moved on exactly the device it is for. While the controller has been asking for frames without a break since
+before the previous frame (`experienceStore.askingSince`, reset by every block: drawer, hidden tab, entry gate,
+reduced motion, pause), a gap up to `FRAME_WINDOW.stallMs` (2 s) counts as a frame time. The high tier keeps the 400 ms
+rule of #22: a desktop rendering below 2.5 fps still never downgrades, a known limit outside this issue.
+
 There is **no automatic upgrade**: every switch rebuilds the environment and the whole model, and an upgrade is the
 step that makes a borderline device oscillate. A measured slowdown is final for the session; a viewport that turns
 narrow lowers the tier, widening it again restores the capability tier only if no slowdown was measured.
@@ -220,9 +227,9 @@ JS unchanged. No ceiling moves.
 #99 (30/11, deep links when the scene fails on WebKit): entry JS 98,886 → **98,945** gzip (318,273 → 318,479 raw);
 total JS 349,775 → **349,833**. Margins: entry 555 B, total 1,167 B. CSS unchanged. No ceiling moves.
 
-#102 (30/11, mid tier on touch phones, adaptive pixel ratio): visual JS 250,007 → **250,236** gzip (927,780 → 928,232
-raw); entry JS **98,945** gzip unchanged (318,479 → 318,467 raw); total JS 349,833 → **350,062**. Margins: entry 555 B,
-visual 4,764 B, total 938 B. CSS unchanged (42,780). No ceiling moves.
+#102 (30/11, mid tier on touch phones, adaptive pixel ratio): visual JS 250,007 → **250,287** gzip (927,780 → 928,316
+raw); entry JS 98,945 → **98,981** gzip (318,479 → 318,594 raw: the controller publishes `askingSince`); total JS
+349,833 → **350,149**. Margins: entry 519 B, visual 4,713 B, total 851 B. CSS unchanged (42,780). No ceiling moves.
 
 Total JS 330,000 → **331,000** gzip (owner, 13/11): the software-renderer probe took it to 330,116 (entry 88,118,
 limit 90,000; visual chunk 241,998). The +0.3% is spent on #17; the next feature (#47) has to make its own room.

@@ -1,7 +1,7 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { experienceStore, type RenderQuality } from "../lib/experienceStore";
-import { capabilityQuality, createFrameMonitor, lowerDprCap, MID_DPR_STEPS, QUALITY_TIERS, slowFrameMs } from "../lib/qualityPolicy";
+import { capabilityQuality, createFrameMonitor, FRAME_WINDOW, lowerDprCap, MID_DPR_STEPS, QUALITY_TIERS, slowFrameMs } from "../lib/qualityPolicy";
 import { MOTION_RATES } from "../lib/motionPolicy";
 import { reportClientError } from "../lib/reportClientError";
 import { NeutralToneMapping, SRGBColorSpace } from "three";
@@ -74,10 +74,14 @@ function SceneLifecycle({
     const previous = lastFrame.current;
     lastFrame.current = now;
     if (!measuring) return;
+    // Frames were asked for without a break since before the previous one: the whole gap is drawing time.
+    const continuous = experienceStore.askingSince <= previous;
     if (experienceStore.paused || previous === 0) monitor.reset();
     else {
       const rates = MOTION_RATES[quality];
-      if (monitor.push(now - previous, slowFrameMs(experienceStore.interacting ? rates.active : rates.idle))) onDecline();
+      // A phone that crawls draws a frame every 400-800 ms: in mid that is the slowness the cap is for, not a pause.
+      const pauseMs = quality === "mid" && continuous ? FRAME_WINDOW.stallMs : FRAME_WINDOW.pauseMs;
+      if (monitor.push(now - previous, slowFrameMs(experienceStore.interacting ? rates.active : rates.idle), pauseMs)) onDecline();
     }
   });
 

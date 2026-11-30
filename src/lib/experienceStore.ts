@@ -28,6 +28,11 @@ export const experienceStore = {
   stageVisible: true,
   motionTime: 0,
   interacting: false,
+  /**
+   * Since when (rAF clock) the controller has been asking for frames without a break; Infinity while it draws only on
+   * change or is blocked. The frame monitor (#102) tells a very slow frame from a pause with it.
+   */
+  askingSince: Number.POSITIVE_INFINITY,
   quality: "high" as RenderQuality,
   requestRender: null as null | (() => void),
   /**

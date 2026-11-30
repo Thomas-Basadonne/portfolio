@@ -89,6 +89,7 @@ export function useExperienceController(entered: boolean, options: ControllerOpt
       dirty = true;
       activityUntil = Math.max(activityUntil, performance.now() + activeForMilliseconds);
       if (readingBlocked()) {
+        experienceStore.askingSince = Number.POSITIVE_INFINITY;
         window.cancelAnimationFrame(frame);
         frame = 0;
         lastRender = Number.NEGATIVE_INFINITY;
@@ -192,7 +193,7 @@ export function useExperienceController(entered: boolean, options: ControllerOpt
     function tick(now: number) {
       frame = 0;
       publishGates();
-      if (readingBlocked()) return;
+      if (readingBlocked()) { experienceStore.askingSince = Number.POSITIVE_INFINITY; return; }
       const delta = Math.min(0.1, Math.max(0, (now - lastTime) / 1000));
       lastTime = now;
       const difference = experienceStore.targetProgress - experienceStore.progress;
@@ -248,6 +249,8 @@ export function useExperienceController(entered: boolean, options: ControllerOpt
           experienceStore.requestRender?.();
         }
       }
+      if (cadence <= 0) experienceStore.askingSince = Number.POSITIVE_INFINITY;
+      else if (!Number.isFinite(experienceStore.askingSince)) experienceStore.askingSince = now;
       if (unsettled || now < activityUntil || cadence > 0) frame = window.requestAnimationFrame(tick);
     }
 
