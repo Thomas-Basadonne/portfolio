@@ -3,6 +3,7 @@ import {
   Suspense,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useReducer,
   useRef,
   useState,
@@ -37,10 +38,10 @@ const ExperienceCanvas = lazy(() =>
 const READER_SCROLL = 48;
 
 /**
- * A deep link's landing on its chapter: where it put the page, whether it is over (the reader left, or the scene
- * settled) and whether a layout change is under way, whose scrolls are the engine's and not the reader's.
+ * A deep link's landing on its chapter: where it put the page and whether it is over (the reader left, or the scene
+ * settled).
  */
-type DeepLinkLanding = { top: number; done: boolean; relayout?: boolean };
+type DeepLinkLanding = { top: number; done: boolean };
 
 function closeLanding(landing: DeepLinkLanding) {
   landing.done = true;
@@ -48,17 +49,12 @@ function closeLanding(landing: DeepLinkLanding) {
 }
 
 /**
- * Called just before the scene changes phase, which can swap the layout (failed: staged -> fallback). In that layout
- * WebKit moves the page itself: it clamps scrollY to a shorter extent than the new document's (#99: at 720x450
- * anything past 1952px lands on 1952px), overflow-anchor or not; without the staged chapters' size containment there
- * is no clamp. Read afterwards, that scroll looks like the reader leaving and the landing is never redone. So the
- * reader is judged here, on the layout they are still reading, and the scrolls until the landing is redone on the new
- * layout belong to the change.
+ * The scene is about to change phase, which can swap the layout (failed: staged -> fallback), and that layout can move
+ * the page on its own (see the layout effect in App). Whether the reader left the landing is decided here, on the
+ * layout they are still reading: a scroll they made in this frame has not reached the scroll listener yet.
  */
 function holdLanding(landing: DeepLinkLanding | null) {
-  if (!landing || landing.done) return;
-  if (Math.abs(window.scrollY - landing.top) > READER_SCROLL) closeLanding(landing);
-  else landing.relayout = true;
+  if (landing && !landing.done && Math.abs(window.scrollY - landing.top) > READER_SCROLL) closeLanding(landing);
 }
 
 /**
@@ -228,7 +224,7 @@ export default function App() {
    * pulled them back to the chapter start (on production: /#work, scroll to 5515px, scene ready, back at 4069px).
    * Browser scroll anchoring stays off until then: on the layout change it can move the page by hundreds of pixels,
    * which would read as the reader leaving and skip the redo. WebKit's move when the scene fails is not anchoring but
-   * a clamp, which overflow-anchor does not stop: holdLanding covers it.
+   * a clamp, which overflow-anchor does not stop: the layout effect below covers it.
    */
   useEffect(() => {
     if (!entered || window.location.hash.length < 2) return;
@@ -254,13 +250,24 @@ export default function App() {
     return () => window.cancelAnimationFrame(frame);
   }, [entered, phase]);
 
+  /*
+   * #99: in the layout a phase change puts in place, WebKit moves the page itself when the scene fails: it clamps scrollY
+   * to a shorter extent than the new document's (at 720x450 anything past 1952px lands on 1952px), overflow-anchor or
+   * not; without the staged chapters' size containment there is no clamp. Its scroll event, a frame later, read as the
+   * reader leaving, and the landing was never redone. Read in the commit, before any scroll event of the new layout
+   * (and after holdLanding has judged the reader on the old one), the moved position is where the landing now is.
+   */
+  useLayoutEffect(() => {
+    const landing = deepLink.current;
+    if (landing && !landing.done) landing.top = window.scrollY;
+  }, [phase]);
+
   useEffect(() => {
     if (!entered) return;
     const onScroll = () => {
       const landing = deepLink.current;
-      // Engines still nudge the landing by a few pixels on their own (Firefox: 10px while the scene loads), and a
-      // layout change moves it further until the landing is redone on it (holdLanding).
-      if (!landing || landing.done || landing.relayout || Math.abs(window.scrollY - landing.top) <= READER_SCROLL) return;
+      // Engines still nudge the landing by a few pixels on their own (Firefox: 10px while the scene loads).
+      if (!landing || landing.done || Math.abs(window.scrollY - landing.top) <= READER_SCROLL) return;
       closeLanding(landing);
     };
     window.addEventListener("scroll", onScroll, { passive: true });

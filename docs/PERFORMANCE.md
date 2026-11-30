@@ -204,8 +204,8 @@ hover and tap add ~1.2 KB to the visual chunk. Margins after #47: CSS 416 B, ent
 #95 (24/11, reduced-motion transitions): CSS 42,784 → **42,780** raw (`transition-duration: 0s` instead of `.001ms`);
 JS unchanged. No ceiling moves.
 
-#99 (30/11, deep links when the scene fails on WebKit): entry JS 98,886 → **98,936** gzip (318,273 → 318,422 raw);
-total JS 349,775 → **349,826**. Margins: entry 564 B, total 1,174 B. CSS unchanged. No ceiling moves.
+#99 (30/11, deep links when the scene fails on WebKit): entry JS 98,886 → **98,945** gzip (318,273 → 318,479 raw);
+total JS 349,775 → **349,833**. Margins: entry 555 B, total 1,167 B. CSS unchanged. No ceiling moves.
 
 Total JS 330,000 → **331,000** gzip (owner, 13/11): the software-renderer probe took it to 330,116 (entry 88,118,
 limit 90,000; visual chunk 241,998). The +0.3% is spent on #17; the next feature (#47) has to make its own room.
