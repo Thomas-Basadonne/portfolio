@@ -42,17 +42,24 @@ test("a touch phone starts in mid: the low build, antialiased, at twice the CSS 
 
 test("slow frames lower the pixel ratio a step at a time, in mid, and it never comes back", async ({ page }) => {
   test.setTimeout(90_000);
-  // Every animation frame costs 110 ms while `slow` is on: a sustained slow window, whatever the GPU.
+  // While `slow` is on every animation frame lasts at least 150 ms: a sustained slow window (above the 100 ms of mid's
+  // idle cadence), whatever the GPU. The frame is deferred up to 150 ms after the previous one, not delayed by a fixed
+  // amount: fixed delays stack over the controller's and R3F's callbacks and over a slow runner's own frame time, and
+  // a gap past FRAME_WINDOW.pauseMs is not a crawl. Deferred with a timer, not a busy loop: spinning a core starved
+  // the other worker's scene on a 2-CPU runner.
   await page.addInitScript(() => {
     const native = window.requestAnimationFrame.bind(window);
-    const state = { slow: false };
+    const state = { slow: false, frame: -1, due: 0 };
     Reflect.set(window, "__slowFrames", state);
     window.requestAnimationFrame = (callback) => native((time) => {
-      if (state.slow) {
-        const until = performance.now() + 110;
-        while (performance.now() < until) { /* busy: a slow frame */ }
+      if (!state.slow) { callback(time); return; }
+      if (time !== state.frame) {
+        state.frame = time;
+        state.due = Math.max(performance.now(), state.due + 150);
       }
-      callback(time);
+      const wait = state.due - performance.now();
+      if (wait > 0) window.setTimeout(() => callback(performance.now()), wait);
+      else callback(time);
     });
   });
   await enter(page);
