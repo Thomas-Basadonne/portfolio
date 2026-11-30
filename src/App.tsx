@@ -37,6 +37,31 @@ const ExperienceCanvas = lazy(() =>
 const READER_SCROLL = 48;
 
 /**
+ * A deep link's landing on its chapter: where it put the page, whether it is over (the reader left, or the scene
+ * settled) and whether a layout change is under way, whose scrolls are the engine's and not the reader's.
+ */
+type DeepLinkLanding = { top: number; done: boolean; relayout?: boolean };
+
+function closeLanding(landing: DeepLinkLanding) {
+  landing.done = true;
+  document.documentElement.style.removeProperty("overflow-anchor");
+}
+
+/**
+ * Called just before the scene changes phase, which can swap the layout (failed: staged -> fallback). In that layout
+ * WebKit moves the page itself: it clamps scrollY to a shorter extent than the new document's (#99: at 720x450
+ * anything past 1952px lands on 1952px), overflow-anchor or not; without the staged chapters' size containment there
+ * is no clamp. Read afterwards, that scroll looks like the reader leaving and the landing is never redone. So the
+ * reader is judged here, on the layout they are still reading, and the scrolls until the landing is redone on the new
+ * layout belong to the change.
+ */
+function holdLanding(landing: DeepLinkLanding | null) {
+  if (!landing || landing.done) return;
+  if (Math.abs(window.scrollY - landing.top) > READER_SCROLL) closeLanding(landing);
+  else landing.relayout = true;
+}
+
+/**
  * Calls `then` once the gate has been painted: the largest-paint entry for an element of the gate (its h2). Capped at
  * GATE_PAINT_WAIT_MS, which is also the whole wait where no entry comes: the gate is not the largest paint on phones
  * (the loader's name is larger), and WebKit has no such entry. Returns a cancel.
@@ -93,6 +118,8 @@ export default function App() {
   const selectedCase = content.caseStudies.find((entry) => entry.id === selectedCaseId) ?? null;
   const siteRef = useRef<HTMLDivElement>(null);
   const caseTriggerRef = useRef<HTMLElement | null>(null);
+  /** The landing on a deep link (see the effects below); a recalibration closes it. */
+  const deepLink = useRef<DeepLinkLanding | null>(null);
   const entered = phase !== "entry";
   // Entry gate (#17): chosen after hydration (gatePolicy). Until then neither the poster nor the scene is requested:
   // a first render that assumed the poster fetched it on every visit. A visit that starts entered never sees a gate.
@@ -137,12 +164,14 @@ export default function App() {
     finishBoot();
     setGate("poster");
     setGateReady(false);
+    holdLanding(deepLink.current);
     dispatch({ type: "CANVAS_FAILED" });
   }, []);
   const visualReady = useCallback(() => {
     earlyReady.current = true;
     reachBoot("scene");
     setGateReady(true);
+    holdLanding(deepLink.current);
     dispatch({ type: "CANVAS_READY" });
   }, []);
 
@@ -156,9 +185,6 @@ export default function App() {
     if (earlyFailed.current) dispatch({ type: "CANVAS_FAILED" });
     else if (earlyReady.current) dispatch({ type: "CANVAS_READY" });
   }, []);
-
-  /** The landing on a deep link (see the effect below); a recalibration closes it. */
-  const deepLink = useRef<{ top: number; done: boolean } | null>(null);
 
   // Recalibrate: back to the gate from the story. The page rewinds to the top first (the Compiler runs back through
   // the chapters with it), then the Compiler travels to the centre and the gate fades in over the hero.
@@ -200,8 +226,9 @@ export default function App() {
    * A deep link lands on its chapter, and the landing is redone when the scene changes phase, because the staged and
    * fallback layouts put the chapter elsewhere. Only while the reader is still there: once they scroll away, a redo
    * pulled them back to the chapter start (on production: /#work, scroll to 5515px, scene ready, back at 4069px).
-   * Browser scroll anchoring stays off until then: on the layout change it moves the page by hundreds of pixels
-   * (WebKit: 820-900px when the scene fails), which would read as the reader leaving and skip the redo.
+   * Browser scroll anchoring stays off until then: on the layout change it can move the page by hundreds of pixels,
+   * which would read as the reader leaving and skip the redo. WebKit's move when the scene fails is not anchoring but
+   * a clamp, which overflow-anchor does not stop: holdLanding covers it.
    */
   useEffect(() => {
     if (!entered || window.location.hash.length < 2) return;
@@ -231,10 +258,10 @@ export default function App() {
     if (!entered) return;
     const onScroll = () => {
       const landing = deepLink.current;
-      // Engines still nudge the landing by a few pixels on their own (Firefox: 10px while the scene loads).
-      if (!landing || landing.done || Math.abs(window.scrollY - landing.top) <= READER_SCROLL) return;
-      landing.done = true;
-      document.documentElement.style.removeProperty("overflow-anchor");
+      // Engines still nudge the landing by a few pixels on their own (Firefox: 10px while the scene loads), and a
+      // layout change moves it further until the landing is redone on it (holdLanding).
+      if (!landing || landing.done || landing.relayout || Math.abs(window.scrollY - landing.top) <= READER_SCROLL) return;
+      closeLanding(landing);
     };
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
