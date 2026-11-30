@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import type { RenderQuality } from "../../lib/experienceStore";
 
 export interface MachineTextures {
   wear: THREE.Texture | null;
@@ -107,7 +108,7 @@ function obloTexture(): THREE.CanvasTexture {
 }
 
 /** Creates deterministic, per-machine texture resources; caller transfers ownership to createMachine. */
-export function createMachineTextures(quality: "high" | "low"): MachineTextures {
+export function createMachineTextures(quality: RenderQuality): MachineTextures {
   const { bump, map } = panelTextures(quality === "high" ? 512 : 256, quality === "high");
   return {
     wear: quality === "high" ? seededWear(256) : null,

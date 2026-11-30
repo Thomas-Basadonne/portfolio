@@ -3,9 +3,13 @@ import {
   capabilityQuality,
   createFrameMonitor,
   FRAME_WINDOW,
+  lowerDprCap,
+  MID_DPR_STEPS,
   QUALITY_TIERS,
+  slowFrameMs,
   type CapabilitySignals,
 } from "../src/lib/qualityPolicy";
+import { MOTION_RATES } from "../src/lib/motionPolicy";
 
 const capable: CapabilitySignals = { narrowViewport: false, saveData: false, deviceMemory: 8, hardwareConcurrency: 10 };
 
@@ -22,11 +26,93 @@ describe("capability tier", () => {
     expect(capabilityQuality({ ...capable, hardwareConcurrency: 0 })).toBe("high");
   });
 
-  it("documents both tiers statically, the low one strictly cheaper", () => {
+  it("documents the tiers statically, the low one strictly cheaper", () => {
     const { high, low } = QUALITY_TIERS;
     expect(low.dpr[1]).toBeLessThan(high.dpr[1]);
     expect(low.environmentSize).toBeLessThan(high.environmentSize);
     expect(low.antialias).toBe(false);
+  });
+});
+
+/** Safari on every iPhone (#102): 4 cores whatever the chip, no deviceMemory. */
+const iphone = (narrowViewport: boolean): CapabilitySignals =>
+  ({ narrowViewport, saveData: false, hardwareConcurrency: 4, coarsePointer: true });
+
+describe("touch tier (MOB-02a #102)", () => {
+  it("starts a constrained touch device in mid, portrait or landscape, instead of low", () => {
+    expect(capabilityQuality(iphone(true))).toBe("mid");
+    expect(capabilityQuality(iphone(false))).toBe("mid");
+    for (const constrained of [{ narrowViewport: true }, { deviceMemory: 4 }, { hardwareConcurrency: 4 }]) {
+      expect(capabilityQuality({ ...capable, ...constrained, coarsePointer: true }), JSON.stringify(constrained)).toBe("mid");
+    }
+  });
+
+  it("keeps save-data low on touch and leaves a capable touch device high", () => {
+    expect(capabilityQuality({ ...iphone(true), saveData: true })).toBe("low");
+    expect(capabilityQuality({ ...capable, coarsePointer: true })).toBe("high");
+  });
+
+  it("changes nothing for a fine pointer: the desktop keeps today's rules", () => {
+    for (const constrained of [{ narrowViewport: true }, { deviceMemory: 4 }, { hardwareConcurrency: 4 }]) {
+      expect(capabilityQuality({ ...capable, ...constrained, coarsePointer: false }), JSON.stringify(constrained)).toBe("low");
+    }
+  });
+
+  it("draws mid sharper than low but builds it no heavier: low geometry, environment and cadence", () => {
+    const { mid, low, high } = QUALITY_TIERS;
+    expect(mid.dpr[1]).toBe(2);
+    expect(mid.dpr[1]).toBeGreaterThan(low.dpr[1]);
+    expect(mid.antialias).toBe(true);
+    expect(mid.environmentSize).toBe(low.environmentSize);
+    expect(mid.powerPreference).toBe(low.powerPreference);
+    expect(mid.dpr[1]).toBeGreaterThan(high.dpr[1]);
+    expect(MOTION_RATES.mid).toEqual(MOTION_RATES.low);
+  });
+});
+
+describe("adaptive pixel ratio in mid (Q3, #102)", () => {
+  it("starts at the top step and goes down one step per verdict, 2 → 1.5 → 1", () => {
+    expect(MID_DPR_STEPS).toEqual([2, 1.5, 1]);
+    expect(MID_DPR_STEPS[0]).toBe(QUALITY_TIERS.mid.dpr[1]);
+    expect(lowerDprCap(2)).toBe(1.5);
+    expect(lowerDprCap(1.5)).toBe(1);
+  });
+
+  it("stops at the floor and never goes back up", () => {
+    expect(lowerDprCap(1)).toBeNull();
+    let cap: number | null = MID_DPR_STEPS[0];
+    const seen: number[] = [];
+    while (cap !== null) { seen.push(cap); cap = lowerDprCap(cap); }
+    expect(seen).toEqual([2, 1.5, 1]);
+    for (let index = 1; index < seen.length; index += 1) expect(seen[index]).toBeLessThan(seen[index - 1]);
+  });
+
+  it("never lowers the cap below the tier's floor", () => {
+    expect(MID_DPR_STEPS[MID_DPR_STEPS.length - 1]).toBe(QUALITY_TIERS.mid.dpr[0]);
+  });
+});
+
+describe("slow frame relative to the requested cadence (#102)", () => {
+  it("keeps the #22 threshold for the high tier, idle and active", () => {
+    expect(slowFrameMs(MOTION_RATES.high.idle)).toBe(FRAME_WINDOW.slowMs);
+    expect(slowFrameMs(MOTION_RATES.high.active)).toBe(FRAME_WINDOW.slowMs);
+    expect(slowFrameMs(MOTION_RATES.mid.active)).toBe(FRAME_WINDOW.slowMs);
+  });
+
+  it("does not call slow a frame that only follows the idle cadence of mid (15 fps)", () => {
+    const idleInterval = 1000 / MOTION_RATES.mid.idle;
+    expect(idleInterval).toBeGreaterThan(FRAME_WINDOW.slowMs);
+    const monitor = createFrameMonitor();
+    const verdicts = Array.from({ length: FRAME_WINDOW.frames * 4 }, () =>
+      monitor.push(idleInterval + 2, slowFrameMs(MOTION_RATES.mid.idle)));
+    expect(verdicts.some(Boolean)).toBe(false);
+  });
+
+  it("still calls slow an idle frame that takes half again its interval", () => {
+    const monitor = createFrameMonitor();
+    const threshold = slowFrameMs(MOTION_RATES.mid.idle);
+    const verdicts = Array.from({ length: FRAME_WINDOW.frames }, () => monitor.push(threshold + 10, threshold));
+    expect(verdicts.lastIndexOf(true)).toBe(FRAME_WINDOW.frames - 1);
   });
 });
 

@@ -10,19 +10,28 @@ The measurements and limits below describe their original feature slices; #77 su
 
 ## Static tiers
 
-| | high | low |
-|---|---|---|
-| Starts when | none of the signals below | viewport ≤ 760 px, `saveData`, `deviceMemory` ≤ 4 or `hardwareConcurrency` ≤ 4 |
-| Pixel ratio | 1 – 1.5 | 0.65 – 1 |
-| Antialiasing | on | off |
-| Power preference | high-performance | default |
-| Studio environment (PMREM) | 256 | 128 |
-| Machine geometry / textures | `machine.ts`, `textures.ts` (`high ?` branches) | half the segments, no wear map, no panel bump, no anisotropy |
-| Cadence, idle / active | 30 / 60 | 15 / 30 (`motionPolicy.ts`) |
-| Post-processing | none | none |
+| | high | mid (#102) | low |
+|---|---|---|---|
+| Starts when | none of the signals below | a primary touch pointer (`pointer: coarse`) with a low signal other than `saveData` | viewport ≤ 760 px, `saveData`, `deviceMemory` ≤ 4 or `hardwareConcurrency` ≤ 4 |
+| Pixel ratio | 1 – 1.5 | 1 – 2, cap lowered 2 → 1.5 → 1 by the monitor | 0.65 – 1 |
+| Antialiasing | on | on | off |
+| Power preference | high-performance | default | default |
+| Studio environment (PMREM) | 256 | 128 | 128 |
+| Machine geometry / textures | `machine.ts`, `textures.ts` (`high ?` branches) | as low | half the segments, no wear map, no panel bump, no anisotropy |
+| Cadence, idle / active | 30 / 60 | 15 / 30 | 15 / 30 (`motionPolicy.ts`) |
+| Post-processing | none | none | none |
 
 Unknown signals never count as constrained. Antialiasing is fixed when the WebGL context is created: a later
 downgrade keeps the antialiased buffer and lowers everything else.
+
+**Mid (MOB-02a #102, 30/11/2026).** Safari reports `hardwareConcurrency = 4` on every iPhone (WebKit clamps it to 4 or
+8) and no `deviceMemory`; its renderer string is «Apple GPU». The signals cannot tell one iPhone from another, so every
+iPhone started low — in portrait and in landscape — and drew a density-3 screen at 1, without antialiasing (#97: 1/9
+of the physical pixels). A constrained touch device now starts in mid: the low build drawn sharper. Only the
+measured frame time tells a phone that can afford it from one that cannot, so mid does not lower its tier: each slow
+window lowers the pixel-ratio cap one step (2 → 1.5 → 1), through the `dpr` of the canvas, without rebuilding the
+model, and never back up in the session. The desktop (fine pointer) keeps its rules. Whether Q2 (mid, no adaptive
+cap) or Q2+Q3 (this one) ships is Thomas's call after the comparison and the iPhone test of #102.
 
 Measured on the actual model (same camera and pose, `pnpm test:lookdev`): 52–71 draw calls in both tiers; triangles
 71,948–83,420 high vs 23,340–25,692 low; PMREM 17–23 ms (256) and 9–10 ms (128); resources stable across three
@@ -36,6 +45,10 @@ drops any gap above 400 ms (idle wake-up, hidden tab, closed drawer, resume). *D
 with at least 40 % of them above 50 ms (20 fps or less) lowers the tier. A first version counted only frames rendered
 while the controller was *interacting*; on the software renderer used by the E2E suite that never fired, the tier
 stayed high and the page kept rendering 140 ms frames at 30 fps.
+
+A slow frame is judged against the cadence asked for (`slowFrameMs`): half again its interval, never under 50 ms. The
+high tier keeps 50 ms at 30 and 60 fps; at the 15 fps idle cadence of mid a frame comes every 67 ms by design, and
+with a fixed 50 ms every idle phone would have reached the floor (#102).
 
 There is **no automatic upgrade**: every switch rebuilds the environment and the whole model, and an upgrade is the
 step that makes a borderline device oscillate. A measured slowdown is final for the session; a viewport that turns
@@ -206,6 +219,10 @@ JS unchanged. No ceiling moves.
 
 #99 (30/11, deep links when the scene fails on WebKit): entry JS 98,886 → **98,945** gzip (318,273 → 318,479 raw);
 total JS 349,775 → **349,833**. Margins: entry 555 B, total 1,167 B. CSS unchanged. No ceiling moves.
+
+#102 (30/11, mid tier on touch phones, adaptive pixel ratio): visual JS 250,007 → **250,236** gzip (927,780 → 928,232
+raw); entry JS **98,945** gzip unchanged (318,479 → 318,467 raw); total JS 349,833 → **350,062**. Margins: entry 555 B,
+visual 4,764 B, total 938 B. CSS unchanged (42,780). No ceiling moves.
 
 Total JS 330,000 → **331,000** gzip (owner, 13/11): the software-renderer probe took it to 330,116 (entry 88,118,
 limit 90,000; visual chunk 241,998). The +0.3% is spent on #17; the next feature (#47) has to make its own room.

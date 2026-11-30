@@ -1,6 +1,7 @@
 import type { ReadoutPart } from "../experience/tb001/readout";
 
-export type RenderQuality = "low" | "high";
+/** `mid` (#102): the low build drawn sharper, for touch devices that would otherwise start low. */
+export type RenderQuality = "low" | "mid" | "high";
 
 export const experienceStore = {
   progress: 0,

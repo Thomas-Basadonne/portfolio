@@ -174,7 +174,6 @@ export function useExperienceController(entered: boolean, options: ControllerOpt
     const applyCapabilities = () => {
       experienceStore.reducedMotion = motionQuery.matches;
       experienceStore.isMobile = mobileQuery.matches;
-      if (mobileQuery.matches) experienceStore.quality = "low";
       setReducedMotion(motionQuery.matches);
       setMotionAvailable(!motionQuery.matches && !forcedQuery.matches);
       invalidate();
