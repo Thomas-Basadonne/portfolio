@@ -1,0 +1,164 @@
+[
+  {
+    "variant": "low",
+    "place": "hero",
+    "quality": "low",
+    "buffer": [
+      390,
+      270
+    ],
+    "box": {
+      "x": 0,
+      "y": 80,
+      "width": 390,
+      "height": 270.078125
+    },
+    "core": "195 136 23",
+    "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)",
+    "probe": "tier low · cap 2 · steps down 0\npixel ratio 1 · buffer 390×270 · css 390×270\nantialias false · screen dpr 3\nframes 1 · Δ avg 160.5 ms · p95 160.5 ms (last 1)\n3 s since the scene mounted"
+  },
+  {
+    "variant": "low",
+    "place": "work",
+    "quality": "low",
+    "buffer": [
+      390,
+      270
+    ],
+    "box": {
+      "x": 0,
+      "y": 80,
+      "width": 390,
+      "height": 270.078125
+    },
+    "core": "142 62 7",
+    "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)",
+    "probe": "tier low · cap 2 · steps down 0\npixel ratio 1 · buffer 390×270 · css 390×270\nantialias false · screen dpr 3\nframes 2 · Δ avg 141.4 ms · p95 144.7 ms (last 2)\n3 s since the scene mounted"
+  },
+  {
+    "variant": "low",
+    "place": "method",
+    "quality": "low",
+    "buffer": [
+      390,
+      270
+    ],
+    "box": {
+      "x": 0,
+      "y": 80,
+      "width": 390,
+      "height": 270.078125
+    },
+    "core": "196 136 14",
+    "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)",
+    "probe": "tier low · cap 2 · steps down 0\npixel ratio 1 · buffer 390×270 · css 390×270\nantialias false · screen dpr 3\nframes 2 · Δ avg 195.9 ms · p95 244.7 ms (last 2)\n3 s since the scene mounted"
+  },
+  {
+    "variant": "q2-mid-2x",
+    "place": "hero",
+    "quality": "mid",
+    "buffer": [
+      780,
+      540
+    ],
+    "box": {
+      "x": 0,
+      "y": 80,
+      "width": 390,
+      "height": 270.078125
+    },
+    "core": "195 136 23",
+    "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)",
+    "probe": "tier mid Q2 (fixed) · cap 2 · steps down 0\npixel ratio 2 · buffer 780×540 · css 390×270\nantialias true · screen dpr 3\nframes 1 · Δ avg 63.7 ms · p95 63.7 ms (last 1)\n3 s since the scene mounted"
+  },
+  {
+    "variant": "q2-mid-2x",
+    "place": "work",
+    "quality": "mid",
+    "buffer": [
+      780,
+      540
+    ],
+    "box": {
+      "x": 0,
+      "y": 80,
+      "width": 390,
+      "height": 270.078125
+    },
+    "core": "142 62 7",
+    "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)",
+    "probe": "tier mid Q2 (fixed) · cap 2 · steps down 0\npixel ratio 2 · buffer 780×540 · css 390×270\nantialias true · screen dpr 3\nframes 2 · Δ avg 206.3 ms · p95 268.5 ms (last 2)\n3 s since the scene mounted"
+  },
+  {
+    "variant": "q2-mid-2x",
+    "place": "method",
+    "quality": "mid",
+    "buffer": [
+      780,
+      540
+    ],
+    "box": {
+      "x": 0,
+      "y": 80,
+      "width": 390,
+      "height": 270.078125
+    },
+    "core": "196 136 14",
+    "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)",
+    "probe": "tier mid Q2 (fixed) · cap 2 · steps down 0\npixel ratio 2 · buffer 780×540 · css 390×270\nantialias true · screen dpr 3\nframes 2 · Δ avg 202.8 ms · p95 266.4 ms (last 2)\n3 s since the scene mounted"
+  },
+  {
+    "variant": "q3-mid-1.5x",
+    "place": "hero",
+    "quality": "mid",
+    "buffer": [
+      585,
+      405
+    ],
+    "box": {
+      "x": 0,
+      "y": 80,
+      "width": 390,
+      "height": 270.078125
+    },
+    "core": "195 136 23",
+    "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)",
+    "probe": "tier mid Q2+Q3 (adaptive) · cap 1.5 · steps down 1\npixel ratio 1.5 · buffer 585×405 · css 390×270\nantialias true · screen dpr 3\nframes 1 · Δ avg 246.3 ms · p95 246.3 ms (last 1)\n3 s since the scene mounted"
+  },
+  {
+    "variant": "q3-mid-1.5x",
+    "place": "work",
+    "quality": "mid",
+    "buffer": [
+      585,
+      405
+    ],
+    "box": {
+      "x": 0,
+      "y": 80,
+      "width": 390,
+      "height": 270.078125
+    },
+    "core": "142 62 7",
+    "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)",
+    "probe": "tier mid Q2+Q3 (adaptive) · cap 1.5 · steps down 1\npixel ratio 1.5 · buffer 585×405 · css 390×270\nantialias true · screen dpr 3\nframes 2 · Δ avg 138.3 ms · p95 181.9 ms (last 2)\n3 s since the scene mounted"
+  },
+  {
+    "variant": "q3-mid-1.5x",
+    "place": "method",
+    "quality": "mid",
+    "buffer": [
+      585,
+      405
+    ],
+    "box": {
+      "x": 0,
+      "y": 80,
+      "width": 390,
+      "height": 270.078125
+    },
+    "core": "196 136 14",
+    "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)",
+    "probe": "tier mid Q2+Q3 (adaptive) · cap 1.5 · steps down 1\npixel ratio 1.5 · buffer 585×405 · css 390×270\nantialias true · screen dpr 3\nframes 2 · Δ avg 170.6 ms · p95 189.3 ms (last 2)\n3 s since the scene mounted"
+  }
+]
