@@ -1027,6 +1027,47 @@ for (const outcome of ["becomes ready", "fails"] as const) for (const reader of 
   });
 }
 
+/*
+ * #99: when the scene fails, WebKit clamps scrollY to a shorter extent during the layout that drops the staged
+ * chapters (at 720x450 any position past 1952px becomes 1952px, in the same layout, no script involved). That scroll
+ * read as the reader leaving the landing, so the landing was never redone: /#work ended 987px below the reading line,
+ * /#experience 1529px above it. The scene fails only once the staged landing has happened, as on a slow network.
+ */
+for (const [width, height, chapter] of [[720, 450, "work"], [1280, 800, "experience"]] as const) {
+  test(`a deep link lands on its chapter when the scene fails under reduced motion (${width}x${height} #${chapter})`, async ({ page }) => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route(/ExperienceCanvas-.*\.js/, async (route) => {
+      await gate;
+      await route.abort();
+    });
+    // The detection sees WebGL on every engine (Firefox on CI has none), so the page starts in the staged layout.
+    await page.addInitScript(() => {
+      const original = HTMLCanvasElement.prototype.getContext;
+      Reflect.set(HTMLCanvasElement.prototype, "getContext", function (this: HTMLCanvasElement, type: string, ...rest: unknown[]) {
+        return Reflect.apply(original, this, [type, ...rest]) ?? (type.startsWith("webgl") ? {} : null);
+      });
+    });
+    await bypassEntry(page);
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto(`/?lang=en#${chapter}`, { waitUntil: "domcontentloaded" });
+    await expect(page.locator(".hud__readout")).toBeVisible();
+    await expect(page.locator(".scene-staged")).toHaveAttribute("data-scene-layout", "");
+    await expect(page.locator(`#${chapter}`)).toBeInViewport();
+    await page.evaluate(() => document.fonts.ready);
+
+    release();
+    await expect(page.locator(".visual-status--failed")).toBeVisible({ timeout: SCENE_TIMEOUT });
+    await page.waitForTimeout(800);
+    const offset = await page.locator(`#${chapter}`).evaluate((element) =>
+      element.getBoundingClientRect().top - parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop));
+    expect(Math.abs(offset), `#${chapter} is ${offset}px from the reading line`).toBeLessThan(1);
+  });
+}
+
 for (const locale of ["en", "it"]) {
   test(`HUD composited contrast through contact and reverse scroll (${locale})`, async ({ page }, info) => {
     test.setTimeout(60_000);
