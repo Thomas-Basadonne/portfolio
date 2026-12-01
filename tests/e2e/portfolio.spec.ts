@@ -466,7 +466,6 @@ test("case drawer traps focus and restores it", async ({ page }) => {
   const close = dialog.getByRole("button", { name: /close/i });
   await expect(close).toBeFocused();
   await expect(page.locator(".site-shell")).toHaveAttribute("inert", "");
-  // Project Twin has no case links: the stops are close, then one full-size link per evidence image.
   const mediaLinks = dialog.getByRole("link", { name: /view full size/i });
   const stops = await mediaLinks.count();
   expect(stops).toBeGreaterThan(1);
@@ -474,10 +473,13 @@ test("case drawer traps focus and restores it", async ({ page }) => {
     await page.keyboard.press("Tab");
     await expect(mediaLinks.nth(index)).toBeFocused();
   }
+  const landing = dialog.getByRole("link", { name: /interactive landing/i });
+  await page.keyboard.press("Tab");
+  await expect(landing).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(close).toBeFocused();
   await page.keyboard.press("Shift+Tab");
-  await expect(mediaLinks.nth(stops - 1)).toBeFocused();
+  await expect(landing).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(close).toBeFocused();
   await page.keyboard.press("Escape");
@@ -1213,6 +1215,34 @@ async function openCase(page: Page, locale: "en" | "it", title: string) {
   const dialog = page.getByRole("dialog", { name: title });
   await expect(dialog).toBeVisible();
   return dialog;
+}
+
+for (const { locale, viewport, label, query } of [
+  { locale: "en", viewport: { width: 1440, height: 900 }, label: "Interactive landing (opens in a new tab)", query: "" },
+  { locale: "it", viewport: { width: 390, height: 844 }, label: "Landing interattiva (si apre in una nuova scheda)", query: "?lang=it" },
+] as const) {
+  test(`Project Twin opens the public landing in a new tab (${locale})`, async ({ page, context }) => {
+    await page.setViewportSize(viewport);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const dialog = await openCase(page, locale, "Project Twin");
+    const landing = dialog.getByRole("link", { name: label, exact: true });
+    const href = `https://thomas-basadonne.github.io/twin-landing/${query}`;
+
+    await expect(landing).toHaveAttribute("href", href);
+    await expect(landing).toHaveAttribute("rel", "noopener noreferrer");
+    await expect(landing.locator('svg[data-arrow="out"]')).toBeVisible();
+    await expect(landing).not.toContainText(/[→↗]/);
+    await landing.scrollIntoViewIfNeeded();
+    await expect(landing).toBeInViewport({ ratio: 1 });
+    expect(await dialog.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
+
+    // Stub the destination, not the click, so CI tests tab behavior without depending on GitHub Pages.
+    await context.route(href, (route) => route.fulfill({ contentType: "text/plain", body: "Twin" }));
+    const [tab] = await Promise.all([page.waitForEvent("popup"), landing.click()]);
+    await expect(tab).toHaveURL(href);
+    await tab.close();
+    await expect(dialog).toBeVisible();
+  });
 }
 
 for (const entry of mediaCases) {
