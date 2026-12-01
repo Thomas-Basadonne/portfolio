@@ -162,14 +162,15 @@ test("a drag turns the model within the pitch limit, keys turn and zoom it a ste
 
 test("the pose choice runs the mechanism to closed or exploded, and the viewer reopens on the page's pose", async ({ page }) => {
   await enter(page);
-  // The hero's pose: closed.
+  // The hero's pose is the closed end: its button is pressed.
   await openViewer(page);
   const closed = page.getByRole("button", { name: "Closed", exact: true }), exploded = page.getByRole("button", { name: "Exploded" });
-  await expect(closed).toHaveAttribute("aria-pressed", "false");
+  await expect(closed).toHaveAttribute("aria-pressed", "true");
   await expect(exploded).toHaveAttribute("aria-pressed", "false");
   await expect.poll(async () => (await view(page)).pose).toBe(0);
   await exploded.click();
   await expect(exploded).toHaveAttribute("aria-pressed", "true");
+  await expect(closed).toHaveAttribute("aria-pressed", "false");
   await expect.poll(async () => (await view(page)).pose).toBe(1);
   await page.getByRole("button", { name: "Close", exact: true }).click();
   await expect(viewer(page)).toBeHidden();

@@ -57,7 +57,7 @@ export function ModelViewer({ locale, onClosed }: { locale: Locale; onClosed: ()
   const closeButton = useRef<HTMLButtonElement>(null);
   const finished = useRef(onClosed);
   finished.current = onClosed;
-  // Which pose button is pressed: none while the viewer shows the chapter's own pose.
+  // Which pose button is pressed: the end the viewer shows, none while it shows a chapter's state in between.
   const [pose, setPose] = useState<0 | 1 | null>(null);
   const [leaving, setLeaving] = useState(false);
   const actions = useRef({ close: () => {}, pose: (_target: 0 | 1) => {}, reset: () => {} });
@@ -248,6 +248,7 @@ export function ModelViewer({ locale, onClosed }: { locale: Locale; onClosed: ()
     store.viewerYaw = 0;
     store.viewerPitch = 0;
     store.viewerZoom = 1;
+    setPose(store.viewerPose <= 0 ? 0 : store.viewerPose >= 1 ? 1 : null);
     document.body.classList.add("is-viewing");
     setGating(true);
     measure();
