@@ -7,6 +7,8 @@ import type { RenderQuality } from "./experienceStore";
  */
 export const QUALITY_TIERS = {
   high: { dpr: [1, 1.5], antialias: true, powerPreference: "high-performance", environmentSize: 256 },
+  /** Low geometry, maps and cadence at up to twice the pixels, antialiased (MOB-02a #102). */
+  mid: { dpr: [1, 2], antialias: true, powerPreference: "default", environmentSize: 128 },
   low: { dpr: [0.65, 1], antialias: false, powerPreference: "default", environmentSize: 128 },
 } as const satisfies Record<RenderQuality, {
   dpr: readonly [number, number];
@@ -20,16 +22,34 @@ export type CapabilitySignals = {
   saveData: boolean;
   deviceMemory?: number;
   hardwareConcurrency?: number;
+  /** Primary pointer is touch: `(pointer: coarse)`. */
+  coarsePointer?: boolean;
 };
 
-/** The tier a device starts in. Unknown signals never count as constrained. */
+/**
+ * The tier a device starts in. Unknown signals never count as constrained. A constrained touch device starts in mid,
+ * not low (#102): Safari reports 4 cores on every iPhone and no memory, so the signals cannot tell a phone that can
+ * draw sharper from one that cannot — the frame monitor decides that, by lowering the pixel ratio.
+ */
 export function capabilityQuality(signals: CapabilitySignals): RenderQuality {
+  if (signals.saveData) return "low";
   const constrained =
     signals.narrowViewport ||
-    signals.saveData ||
     (signals.deviceMemory !== undefined && signals.deviceMemory <= 4) ||
     (signals.hardwareConcurrency !== undefined && signals.hardwareConcurrency > 0 && signals.hardwareConcurrency <= 4);
-  return constrained ? "low" : "high";
+  if (!constrained) return "high";
+  return signals.coarsePointer ? "mid" : "low";
+}
+
+/**
+ * Pixel-ratio cap of the mid tier (Q3, #102): it starts at the top and each slow window of the frame monitor lowers it
+ * one step. It never rises in the session — the same no-upgrade rule as the tiers — and the model is never rebuilt.
+ */
+export const MID_DPR_STEPS = [2, 1.5, 1] as const;
+
+/** The next cap below `cap`, or null at the floor. */
+export function lowerDprCap(cap: number): number | null {
+  return MID_DPR_STEPS.find((step) => step < cap) ?? null;
 }
 
 /**
@@ -46,11 +66,25 @@ export const FRAME_WINDOW = {
   pauseMs: 400,
   /** Share of slow frames in a full window that triggers the downgrade. */
   slowShare: 0.4,
+  /**
+   * Mid only (#102): while the controller asks for frames continuously a gap above `pauseMs` is a very slow frame, not a
+   * pause — up to this long, beyond which it is a stall (debugger, frozen tab) and is dropped.
+   */
+  stallMs: 2000,
 } as const;
+
+/**
+ * What counts as slow at a requested cadence (frames per second): half again its interval, never less than
+ * `FRAME_WINDOW.slowMs`. The high tier keeps the #22 threshold (50 ms at 30 and 60 fps); a mid frame that just follows
+ * the 15 fps idle cadence (67 ms) is not slow (#102).
+ */
+export function slowFrameMs(rate: number) {
+  return Math.max(FRAME_WINDOW.slowMs, 1500 / rate);
+}
 
 export type FrameMonitor = {
   /** Feed the time since the previous rendered frame. Returns true once when a full window was sustained slow. */
-  push(deltaMs: number): boolean;
+  push(deltaMs: number, slowMs?: number, pauseMs?: number): boolean;
   /** Call whenever frames stop being continuous (idle, paused, hidden). */
   reset(): void;
 };
@@ -61,10 +95,10 @@ export function createFrameMonitor(window: typeof FRAME_WINDOW = FRAME_WINDOW): 
   const reset = () => { frames = 0; slow = 0; };
   return {
     reset,
-    push(deltaMs) {
-      if (!Number.isFinite(deltaMs) || deltaMs <= 0 || deltaMs > window.pauseMs) { reset(); return false; }
+    push(deltaMs, slowMs = window.slowMs, pauseMs = window.pauseMs) {
+      if (!Number.isFinite(deltaMs) || deltaMs <= 0 || deltaMs > pauseMs) { reset(); return false; }
       frames += 1;
-      if (deltaMs > window.slowMs) slow += 1;
+      if (deltaMs > slowMs) slow += 1;
       if (frames < window.frames) return false;
       const sustained = slow / frames >= window.slowShare;
       reset();

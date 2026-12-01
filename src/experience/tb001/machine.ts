@@ -4,6 +4,7 @@ import { ownMachineResources } from "./resources";
 import { shellSegment } from "./shell";
 import type { MachineTextures } from "./textures";
 import { createGunmetalMaterial } from "./materials";
+import type { RenderQuality } from "../../lib/experienceStore";
 
 export interface MachineStats {
   triangles: number;
@@ -14,7 +15,8 @@ export interface MachineStats {
 }
 
 export interface MachineOptions {
-  quality: "high" | "low";
+  /** Only high adds detail: mid builds the low model (#102). */
+  quality: RenderQuality;
   textures: MachineTextures;
 }
 

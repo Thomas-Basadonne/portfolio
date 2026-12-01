@@ -1,7 +1,8 @@
 import type { RenderQuality } from "./experienceStore";
 
-/** Requested draw cadence, not a guarantee about hardware FPS or GPU execution time. */
-export const MOTION_RATES = { high: { active: 60, idle: 30 }, low: { active: 30, idle: 15 } } as const;
+const LOW_RATES = { active: 30, idle: 15 } as const;
+/** Requested draw cadence, not a guarantee about hardware FPS or GPU execution time. Mid draws sharper, not more often. */
+export const MOTION_RATES = { high: { active: 60, idle: 30 }, mid: LOW_RATES, low: LOW_RATES } as const;
 
 export type MotionConditions = {
   entered: boolean;

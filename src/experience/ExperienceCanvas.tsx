@@ -1,7 +1,8 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { experienceStore, type RenderQuality } from "../lib/experienceStore";
-import { capabilityQuality, createFrameMonitor, QUALITY_TIERS } from "../lib/qualityPolicy";
+import { capabilityQuality, createFrameMonitor, FRAME_WINDOW, lowerDprCap, MID_DPR_STEPS, QUALITY_TIERS, slowFrameMs } from "../lib/qualityPolicy";
+import { MOTION_RATES } from "../lib/motionPolicy";
 import { reportClientError } from "../lib/reportClientError";
 import { NeutralToneMapping, SRGBColorSpace } from "three";
 import { CompilerMachine } from "./CompilerMachine";
@@ -23,6 +24,7 @@ function deviceQuality(): RenderQuality {
     saveData: capabilities.connection?.saveData === true,
     deviceMemory: capabilities.deviceMemory,
     hardwareConcurrency: navigator.hardwareConcurrency,
+    coarsePointer: window.matchMedia("(pointer: coarse)").matches,
   });
 }
 
@@ -54,9 +56,12 @@ function RenderBridge() {
 
 function SceneLifecycle({
   quality,
+  measuring,
   onDecline,
 }: {
   quality: RenderQuality;
+  /** False once nothing is left to lower: the low tier, or mid at its pixel-ratio floor. */
+  measuring: boolean;
   onDecline: () => void;
 }) {
   const monitor = useMemo(createFrameMonitor, []);
@@ -68,9 +73,16 @@ function SceneLifecycle({
     const now = performance.now();
     const previous = lastFrame.current;
     lastFrame.current = now;
-    if (quality === "low") return;
+    if (!measuring) return;
+    // Frames were asked for without a break since before the previous one: the whole gap is drawing time.
+    const continuous = experienceStore.askingSince <= previous;
     if (experienceStore.paused || previous === 0) monitor.reset();
-    else if (monitor.push(now - previous)) onDecline();
+    else {
+      const rates = MOTION_RATES[quality];
+      // A phone that crawls draws a frame every 400-800 ms: in mid that is the slowness the cap is for, not a pause.
+      const pauseMs = quality === "mid" && continuous ? FRAME_WINDOW.stallMs : FRAME_WINDOW.pauseMs;
+      if (monitor.push(now - previous, slowFrameMs(experienceStore.interacting ? rates.active : rates.idle), pauseMs)) onDecline();
+    }
   });
 
   return null;
@@ -83,6 +95,10 @@ export function ExperienceCanvas({ onReady, onFailure }: ExperienceCanvasProps) 
   const [declined, setDeclined] = useState(false);
   const quality: RenderQuality = declined ? "low" : capable;
   const tier = QUALITY_TIERS[quality];
+  // Mid lowers its pixel ratio instead of its tier (#102): one step per slow window, never back up, no rebuild.
+  const [dprCap, setDprCap] = useState<number>(MID_DPR_STEPS[0]);
+  const dpr: [number, number] = quality === "mid" ? [tier.dpr[0], Math.min(tier.dpr[1], dprCap)] : [...tier.dpr];
+  const measuring = quality === "high" || (quality === "mid" && lowerDprCap(dprCap) !== null);
 
   useEffect(() => {
     const viewport = window.matchMedia("(max-width: 760px)");
@@ -101,7 +117,7 @@ export function ExperienceCanvas({ onReady, onFailure }: ExperienceCanvasProps) 
     <div className="webgl-shell" aria-hidden="true" data-quality={quality}>
       <Canvas
         camera={{ fov: 38, near: 0.1, far: 70, position: [0, 0, 7.1] }}
-        dpr={[...tier.dpr]}
+        dpr={dpr}
         frameloop="demand"
         gl={{
           alpha: true,
@@ -133,7 +149,11 @@ export function ExperienceCanvas({ onReady, onFailure }: ExperienceCanvasProps) 
         <RenderBridge />
         <SceneLifecycle
           quality={quality}
-          onDecline={() => setDeclined(true)}
+          measuring={measuring}
+          onDecline={() => {
+            if (quality === "mid") setDprCap((cap) => lowerDprCap(cap) ?? cap);
+            else setDeclined(true);
+          }}
         />
         <Suspense fallback={null}>
           {/* Ready once the model is drawn: its build is split over several tasks. */}
