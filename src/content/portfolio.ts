@@ -196,6 +196,7 @@ const links = {
   email: `mailto:${contactEmail}`,
   github: "https://github.com/Thomas-Basadonne",
   linkedin: "https://www.linkedin.com/in/thomasbasadonne",
+  twinLanding: "https://thomas-basadonne.github.io/twin-landing/",
   promptify: "https://github.com/Thomas-Basadonne/promptify-raycast",
   ragsidian: "https://github.com/Thomas-Basadonne/obsidian-RAG",
   portfolio: "https://github.com/Thomas-Basadonne/portfolio",
@@ -391,7 +392,7 @@ const en: PortfolioContent = {
       technologies: technologies.twin,
       outcome:
         "Seven tagged releases in two weeks, CI quality gates, an extensive test suite, decision records and a one-click macOS launcher.",
-      links: [],
+      links: [{ label: "Interactive landing", href: links.twinLanding }],
       evidence: "Evidence boundary: the repository is private; the screenshots come from a generated synthetic fixture, so no client code or data is shown.",
       media: [
         {
@@ -946,7 +947,7 @@ const it: PortfolioContent = {
       technologies: technologies.twin,
       outcome:
         "Sette release taggate in due settimane, quality gate in CI, una suite di test ampia, decision record e un launcher macOS con un clic.",
-      links: [],
+      links: [{ label: "Landing interattiva", href: `${links.twinLanding}?lang=it` }],
       evidence: "Limite delle prove: il repository è privato; gli screenshot vengono da una fixture sintetica generata, quindi nessun codice o dato cliente è mostrato.",
       media: [
         {

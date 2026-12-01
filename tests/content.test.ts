@@ -37,15 +37,18 @@ describe("portfolio content", () => {
   });
 
   it("keeps ids, links and technologies aligned across languages", () => {
-    const stable = (content: PortfolioContent) => ({
+    const twinLanding = "https://thomas-basadonne.github.io/twin-landing/";
+    const stable = (content: PortfolioContent, localizeTwinLanding = false) => ({
       chapters: content.chapters.map((chapter) => [chapter.id, chapter.code]),
       cases: content.caseStudies.map((entry) => [entry.id, entry.code, entry.technologies]),
-      caseLinks: content.caseStudies.map((entry) => entry.links.map((link) => link.href)),
+      caseLinks: content.caseStudies.map((entry) => entry.links.map(({ href }) =>
+        localizeTwinLanding && entry.id === "project-twin" && href === twinLanding ? `${href}?lang=it` : href,
+      )),
       openSource: content.openSource.map((entry) => entry.link?.href),
       lab: content.lab.map((entry) => entry.link?.href),
       channels: content.contact.channels.map((channel) => channel.href),
     });
-    expect(stable(italian)).toEqual(stable(en));
+    expect(stable(italian)).toEqual(stable(en, true));
   });
 
   it("maps every legacy section id to an existing chapter", () => {
