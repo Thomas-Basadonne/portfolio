@@ -233,6 +233,18 @@ total JS 349,775 → **349,833**. Margins: entry 555 B, total 1,167 B. CSS uncha
 raw); entry JS 98,945 → **98,981** gzip (318,479 → 318,594 raw: the controller publishes `askingSince`); total JS
 349,833 → **350,149**. Margins: entry 519 B, visual 4,713 B, total 851 B. CSS unchanged (42,780). No ceiling moves.
 
+#105 (01/12, full-screen viewer on touch phones, MOB-02b): visual JS 250,287 → **253,366** gzip; entry JS 98,981 →
+**99,176** (the canvas cover the gate and the viewer share, the viewer's props); total JS 350,149 → **353,423**. Total JS
+351,000 → **353,500** gzip (Thomas, 01/12/2026), with the bytes to win back in #106. The viewer's CSS is a file of its
+own, loaded with the visual chunk (2,001 raw, its own 43,200 cap): the first screen does not pay for it. Entry CSS
+42,780 → **43,000** raw: the compact header row and the lower Calibrate / Enter on phones (same branch). Margins: entry
+324 B, visual 1,634 B, total 77 B, CSS 200 B.
+
+The viewer draws about three times the band's pixels (390×844 against 390×270 CSS, density 2). It has a pixel-ratio
+cap of its own: it starts from the band's, steps down only while the viewer is open and resets on close, so a slow
+full screen does not leave the band blurred after it. On an iPhone 14 (Thomas, 01/12) the full screen was fluid; no
+frame-time figures were kept for it.
+
 Total JS 330,000 → **331,000** gzip (owner, 13/11): the software-renderer probe took it to 330,116 (entry 88,118,
 limit 90,000; visual chunk 241,998). The +0.3% is spent on #17; the next feature (#47) has to make its own room.
 

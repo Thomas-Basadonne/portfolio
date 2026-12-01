@@ -9,8 +9,8 @@ import "./model-viewer.css";
 
 /*
  * MOB-02b (#105): the Compiler at full screen, turned with a finger. An exception to MOB-01's decision B (#49), approved
- * as a prototype on 30/11/2026: the gesture lives only in this dialog, never in the reading flow. Touch portrait only
- * (the band layout); the strings are provisional until the iPhone test.
+ * as a prototype on 30/11/2026 and for good on 01/12/2026, after the iPhone test: the gesture lives only in this dialog,
+ * never in the reading flow. Touch portrait only (the band layout); strings approved by Thomas on 01/12/2026.
  */
 const TEXT = {
   en: {
