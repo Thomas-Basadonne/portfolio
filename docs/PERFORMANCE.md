@@ -30,8 +30,10 @@ iPhone started low — in portrait and in landscape — and drew a density-3 scr
 of the physical pixels). A constrained touch device now starts in mid: the low build drawn sharper. Only the
 measured frame time tells a phone that can afford it from one that cannot, so mid does not lower its tier: each slow
 window lowers the pixel-ratio cap one step (2 → 1.5 → 1), through the `dpr` of the canvas, without rebuilding the
-model, and never back up in the session. The desktop (fine pointer) keeps its rules. Whether Q2 (mid, no adaptive
-cap) or Q2+Q3 (this one) ships is Thomas's call after the comparison and the iPhone test of #102.
+model, and never back up in the session. The desktop (fine pointer) keeps its rules. **Decision (Thomas, 30/11/2026):
+Q2+Q3 ships**, after the iPhone test of #102: on an iPhone 14 (current iOS, exact version not recorded) the sharpness
+gain is marked, scrolling stays fluid, the phone does not warm up, and the cap never stepped down (`steps down 0`).
+Q2 without the adaptive cap was rejected: same picture on that phone, no safety net on a weaker one.
 
 Measured on the actual model (same camera and pose, `pnpm test:lookdev`): 52–71 draw calls in both tiers; triangles
 71,948–83,420 high vs 23,340–25,692 low; PMREM 17–23 ms (256) and 9–10 ms (128); resources stable across three

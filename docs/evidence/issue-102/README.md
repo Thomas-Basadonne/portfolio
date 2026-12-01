@@ -27,3 +27,9 @@ that commit plus the prototype selector of branch `proto-mob02a-quality` (`?tier
 A desktop GPU through emulation: the captures show what each pixel ratio and antialias setting draw, not what an
 iPhone can sustain. Frame time and heat on a real iPhone are criterion 6 of #102, measured with the preview of
 `proto-mob02a-quality` (`?probe=1`).
+
+## iPhone test (30/11/2026)
+
+Thomas, iPhone 14, current iOS (exact version not recorded), preview `e4dee57` of `proto-mob02a-quality`: the gain
+over low is marked; with Q2+Q3 scrolling is fluid, the phone does not warm up, and the probe shows `steps down 0`.
+Reported by Thomas; no panel screenshot or frame-time figures were collected. Decision: Q2+Q3 ships.
