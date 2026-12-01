@@ -250,6 +250,22 @@ viewer at density 1, and focus returns to the way in on the commit that lifts th
 **253,468** gzip, entry JS 99,176 → **99,184**, total 353,423 → **353,533**. Total JS 353,500 → **353,600** (Thomas,
 01/12/2026), the bytes added to #106. Margins: entry 316 B, visual 1,532 B, total 67 B.
 
+#106 (01/12, the viewer's bytes won back): R3F's `<Canvas>` registered the whole THREE namespace as JSX elements
+(`extend(THREE)`), and a namespace passed as a value keeps every export of three in the bundle. The scene builds its
+objects by hand and renders no three element as JSX: a build plugin drops the call (`vite.config.ts`, stops the build
+if R3F's code changes) and three is tree-shaken. Same build, same tree (`main` `d28091d`), with and without the call:
+
+| Tree | Entry JS gzip | Visual JS gzip | Total JS gzip |
+|---|---:|---:|---:|
+| `main` `d28091d` | 99,248 | 253,468 | 353,597 |
+| #106 | 99,207 | **205,184** | **305,272** |
+
+Pixels identical on a real GPU (Chromium, ANGLE Metal, M4 Pro): six canvas captures, desktop 1440×900 and phone
+390×844 at density 3, hero, Work and Method, 0 pixels apart, no console error. Visual JS 255,000 → **207,000** and total
+JS 353,600 → **307,500** gzip (Thomas, 01/12/2026): just above the new sizes, so every growth shows again. Entry and CSS
+ceilings unchanged. Margins: entry 293 B, visual 1,816 B, total 2,228 B. A three element written as JSX would now throw
+at runtime («not part of the THREE namespace»): it is registered with R3F's `extend({ ... })`.
+
 Total JS 330,000 → **331,000** gzip (owner, 13/11): the software-renderer probe took it to 330,116 (entry 88,118,
 limit 90,000; visual chunk 241,998). The +0.3% is spent on #17; the next feature (#47) has to make its own room.
 
