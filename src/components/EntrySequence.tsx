@@ -3,6 +3,7 @@ import type { Locale, PortfolioContent } from "../content/portfolio";
 import { experienceStore } from "../lib/experienceStore";
 import { onBootFinished } from "../lib/bootLoader";
 import { GATE_TIMING, shortestAngle, travelAt, type GateMode } from "../lib/gatePolicy";
+import { measureHero, setGating } from "../lib/stageCover";
 import { LanguageSwitch } from "./LanguageSwitch";
 import { Arrow } from "./Arrow";
 
@@ -26,26 +27,6 @@ const INERTIA_TAU = 0.32;
 const PITCH_LIMIT = 0.55;
 const PITCH_SPRING = 26;
 const IDLE_FPS = 30;
-
-/** The final place of the scene canvas (the stage probe), in viewport px: the hero end of the travel. */
-function measureHero() {
-  const rect = document.querySelector(".scene-stage__probe")?.getBoundingClientRect();
-  if (rect && rect.width > 0 && rect.height > 0) {
-    experienceStore.heroBox = { x: rect.left, y: rect.top, width: rect.width, height: rect.height };
-  }
-}
-
-/**
- * While the gate owns the Compiler the canvas covers the viewport (`body.is-gating`), so the travel is one canvas
- * with two framings. At either end the canvas changes box once, and is redrawn in the same frame.
- */
-function setGating(on: boolean) {
-  if (document.body.classList.contains("is-gating") === on) return;
-  document.body.classList.toggle("is-gating", on);
-  experienceStore.gating = on;
-  measureHero();
-  experienceStore.settleCanvas?.();
-}
 
 /**
  * The gate's own scheduler (the story controller is paused until entry): breathing at 30 fps, drag at display rate,
