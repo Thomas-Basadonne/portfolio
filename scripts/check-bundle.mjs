@@ -12,9 +12,11 @@ const dist = new URL("../dist", import.meta.url);
 // the model readout (#20) on 2026-11-23, after a coverage audit found nothing to recover, then to 43,200 with #47 the
 // same day (Thomas: room after the Method chapter). See docs/PERFORMANCE.md (Budgets). The total JS was raised to 353,500
 // for the full-screen viewer (MOB-02b #105) on 2026-12-01 (Thomas), with the bytes to win back in #106, then to 353,600
-// the same day for its CI fix (software rasterizer at density 1, focus on the commit that lifts inert).
+// the same day for its CI fix (software rasterizer at density 1, focus on the commit that lifts inert). #106 won the
+// bytes back and more: without R3F's extend(THREE) three is tree-shaken (vite.config.ts), visual 253,468 -> ~205,200;
+// Thomas lowered the visual ceiling to 207,000 and the total to 307,500 on 2026-12-01, just above the new sizes.
 // Measurements and the explicit trade-offs: docs/DEPENDENCY_BUDGETS.md and docs/PERFORMANCE.md.
-const limits = { entryJs: 99_500, visualJs: 255_000, css: 43_200, totalJs: 353_600 };
+const limits = { entryJs: 99_500, visualJs: 207_000, css: 43_200, totalJs: 307_500 };
 
 async function filesIn(directory) {
   const entries = await readdir(directory, { withFileTypes: true });

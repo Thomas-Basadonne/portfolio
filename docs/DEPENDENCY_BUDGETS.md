@@ -2,6 +2,8 @@
 
 Thomas explicitly confirmed keeping all dependency upgrades on **2026-11-14**, with
 these gzip-byte ceilings: **entry 98,000**, **visual 255,000**, **total JS 350,000**.
+(Ceilings in force: `scripts/check-bundle.mjs`; the visual and total ceilings were lowered by #106, see
+`docs/PERFORMANCE.md`.)
 Lighthouse, accessibility, unit/E2E assertions, source-map prohibition and CSP/link
 checks are unchanged. CSS is not part of this decision: the original independent
 #77 retained 40,000 raw bytes. This branch now integrates the reviewed #76 and #78
