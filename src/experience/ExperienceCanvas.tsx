@@ -6,11 +6,22 @@ import { MOTION_RATES } from "../lib/motionPolicy";
 import { reportClientError } from "../lib/reportClientError";
 import { NeutralToneMapping, SRGBColorSpace } from "three";
 import { CompilerMachine } from "./CompilerMachine";
+import { ModelViewer, ViewerControl } from "./ModelViewer";
+import { useMediaQuery } from "../hooks/useMediaQuery";
+import type { Locale } from "../content/portfolio";
 
 type ExperienceCanvasProps = {
   onReady: () => void;
   onFailure: () => void;
+  locale: Locale;
+  /** The story is entered and its scene ready: the full-screen viewer (#105) may be offered. */
+  viewerAvailable: boolean;
+  /** The viewer opened or closed: the page behind it is inert while it is open. */
+  onViewer: (open: boolean) => void;
 };
+
+/** Where the full-screen viewer is offered (#105): touch screens in the portrait band layout, colours not forced. */
+const VIEWER_QUERY = "(pointer: coarse) and (orientation: portrait) and (max-width: 1080px) and (forced-colors: none)";
 
 type NavigatorCapabilities = Navigator & {
   deviceMemory?: number;
@@ -88,7 +99,7 @@ function SceneLifecycle({
   return null;
 }
 
-export function ExperienceCanvas({ onReady, onFailure }: ExperienceCanvasProps) {
+export function ExperienceCanvas({ onReady, onFailure, locale, viewerAvailable, onViewer }: ExperienceCanvasProps) {
   const [capable, setCapable] = useState<RenderQuality>(deviceQuality);
   // A measured slowdown is final for the session: no upgrade, so no flapping between tiers (each switch
   // rebuilds the environment and the model).
@@ -97,8 +108,22 @@ export function ExperienceCanvas({ onReady, onFailure }: ExperienceCanvasProps) 
   const tier = QUALITY_TIERS[quality];
   // Mid lowers its pixel ratio instead of its tier (#102): one step per slow window, never back up, no rebuild.
   const [dprCap, setDprCap] = useState<number>(MID_DPR_STEPS[0]);
-  const dpr: [number, number] = quality === "mid" ? [tier.dpr[0], Math.min(tier.dpr[1], dprCap)] : [...tier.dpr];
-  const measuring = quality === "high" || (quality === "mid" && lowerDprCap(dprCap) !== null);
+  // The full-screen viewer (#105) draws ~3 times the band's pixels: it has a cap of its own, which starts from the
+  // band's and steps down only while it is open, so a slow full screen does not leave the band blurred after it.
+  const [viewing, setViewing] = useState(false);
+  const [viewerCap, setViewerCap] = useState<number>(MID_DPR_STEPS[0]);
+  const cap = viewing ? viewerCap : dprCap;
+  const dpr: [number, number] = quality === "mid" ? [tier.dpr[0], Math.min(tier.dpr[1], cap)] : [...tier.dpr];
+  const measuring = quality === "high" || (quality === "mid" && lowerDprCap(cap) !== null);
+  const offerViewer = useMediaQuery(VIEWER_QUERY) && viewerAvailable;
+  const viewerControl = useRef<HTMLButtonElement>(null);
+  const setViewer = (open: boolean) => {
+    if (open) setViewerCap(dprCap);
+    setViewing(open);
+    onViewer(open);
+    // Back on the page, focus returns to the way in.
+    if (!open) window.requestAnimationFrame(() => viewerControl.current?.focus({ preventScroll: true }));
+  };
 
   useEffect(() => {
     const viewport = window.matchMedia("(max-width: 760px)");
@@ -114,55 +139,59 @@ export function ExperienceCanvas({ onReady, onFailure }: ExperienceCanvasProps) 
   }, [quality]);
 
   return (
-    <div className="webgl-shell" aria-hidden="true" data-quality={quality}>
-      <Canvas
-        camera={{ fov: 38, near: 0.1, far: 70, position: [0, 0, 7.1] }}
-        dpr={dpr}
-        frameloop="demand"
-        gl={{
-          alpha: true,
-          toneMapping: NeutralToneMapping,
-          toneMappingExposure: 1,
-          outputColorSpace: SRGBColorSpace,
-          // Fixed when the context is created: a later downgrade keeps the antialiased buffer.
-          antialias: tier.antialias,
-          powerPreference: tier.powerPreference,
-        }}
-        onCreated={({ gl }) => {
-          // A shader that fails to link would otherwise leave an empty stage: hand over to the fallback.
-          gl.debug.onShaderError = () => {
-            reportClientError("visual", new Error("WebGL shader failed to compile"));
-            onFailure();
-          };
-          gl.domElement.dataset.contextGuard = "ready";
-          gl.domElement.addEventListener(
-            "webglcontextlost",
-            (event) => {
-              event.preventDefault();
-              reportClientError("visual", new Error("WebGL context lost"));
-              onFailure();
-            },
-            { once: true },
-          );
-        }}
-      >
-        <RenderBridge />
-        <SceneLifecycle
-          quality={quality}
-          measuring={measuring}
-          onDecline={() => {
-            if (quality === "mid") setDprCap((cap) => lowerDprCap(cap) ?? cap);
-            else setDeclined(true);
+    <>
+      {offerViewer && <ViewerControl ref={viewerControl} locale={locale} onOpen={() => setViewer(true)} />}
+      {viewing && <ModelViewer locale={locale} onClosed={() => setViewer(false)} />}
+      <div className="webgl-shell" aria-hidden="true" data-quality={quality}>
+        <Canvas
+          camera={{ fov: 38, near: 0.1, far: 70, position: [0, 0, 7.1] }}
+          dpr={dpr}
+          frameloop="demand"
+          gl={{
+            alpha: true,
+            toneMapping: NeutralToneMapping,
+            toneMappingExposure: 1,
+            outputColorSpace: SRGBColorSpace,
+            // Fixed when the context is created: a later downgrade keeps the antialiased buffer.
+            antialias: tier.antialias,
+            powerPreference: tier.powerPreference,
           }}
-        />
-        <Suspense fallback={null}>
-          {/* Ready once the model is drawn: its build is split over several tasks. */}
-          <CompilerMachine quality={quality} onBuilt={onReady} onFailure={(error) => {
-            reportClientError("visual", error);
-            onFailure();
-          }} />
-        </Suspense>
-      </Canvas>
-    </div>
+          onCreated={({ gl }) => {
+            // A shader that fails to link would otherwise leave an empty stage: hand over to the fallback.
+            gl.debug.onShaderError = () => {
+              reportClientError("visual", new Error("WebGL shader failed to compile"));
+              onFailure();
+            };
+            gl.domElement.dataset.contextGuard = "ready";
+            gl.domElement.addEventListener(
+              "webglcontextlost",
+              (event) => {
+                event.preventDefault();
+                reportClientError("visual", new Error("WebGL context lost"));
+                onFailure();
+              },
+              { once: true },
+            );
+          }}
+        >
+          <RenderBridge />
+          <SceneLifecycle
+            quality={quality}
+            measuring={measuring}
+            onDecline={() => {
+              if (quality === "mid") (viewing ? setViewerCap : setDprCap)((step) => lowerDprCap(step) ?? step);
+              else setDeclined(true);
+            }}
+          />
+          <Suspense fallback={null}>
+            {/* Ready once the model is drawn: its build is split over several tasks. */}
+            <CompilerMachine quality={quality} onBuilt={onReady} onFailure={(error) => {
+              reportClientError("visual", error);
+              onFailure();
+            }} />
+          </Suspense>
+        </Canvas>
+      </div>
+    </>
   );
 }

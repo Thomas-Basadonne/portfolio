@@ -6,7 +6,7 @@ import { createMachine } from "./tb001/machine";
 import { createMachineTextures } from "./tb001/textures";
 import { pose, writePose, type MachinePose } from "./tb001/pose";
 import { createStudioEnvironment } from "./tb001/studio";
-import { createPresentation, writePresentation } from "./tb001/presentation";
+import { blendViewer, createPresentation, viewerPoseOf, writePresentation } from "./tb001/presentation";
 import { createReadout, sameReadout, writeReadout } from "./tb001/readout";
 import { CORE_FLASH_MS, CORE_NOTE_MS, coreFlash, coreHover, hitsCore, type CoreOnScreen } from "./tb001/coreTap";
 
@@ -191,16 +191,24 @@ export function CompilerMachine({ quality, onBuilt, onFailure }: {
     let regionHeight = visible;
     let centreX = offsetX + regionWidth / 2 + (heroWidth - regionWidth) * (Number.isFinite(experienceStore.side) ? experienceStore.side : 0.5);
     let centreY = offsetY + visible / 2;
+    const mix = (from: number, to: number, amount: number) => from + (to - from) * amount;
     if (gate > 0 && rect) {
       // The gate frames the Compiler in a square box at the centre of the viewport; the travel to the hero is a
       // blend of the two regions in one canvas, so the model never jumps.
       const box = experienceStore.gateBox;
       const gateRegion = box.size * GATE_SCALE;
-      const blend = (from: number, to: number) => from + (to - from) * gate;
-      regionWidth = blend(regionWidth, gateRegion);
-      regionHeight = blend(regionHeight, gateRegion);
-      centreX = blend(centreX, box.x - rect.left);
-      centreY = blend(centreY, box.y - rect.top);
+      regionWidth = mix(regionWidth, gateRegion, gate);
+      regionHeight = mix(regionHeight, gateRegion, gate);
+      centreX = mix(centreX, box.x - rect.left, gate);
+      centreY = mix(centreY, box.y - rect.top, gate);
+    }
+    // The full-screen viewer (#105) travels the same way, from the page to its own box.
+    const viewer = experienceStore.viewer, view = experienceStore.viewerBox;
+    if (viewer > 0 && rect) {
+      regionWidth = mix(regionWidth, view.width, viewer);
+      regionHeight = mix(regionHeight, view.height, viewer);
+      centreX = mix(centreX, view.x - rect.left + view.width / 2, viewer);
+      centreY = mix(centreY, view.y - rect.top + view.height / 2, viewer);
     }
     const lens = camera as PerspectiveCamera;
     lens.aspect = regionWidth / regionHeight;
@@ -218,6 +226,13 @@ export function CompilerMachine({ quality, onBuilt, onFailure }: {
     // The visitor's drag rides on the hero orientation and fades out with the gate: it returns the short way round.
     placement.rotationX += experienceStore.gatePitch * gate;
     placement.rotationY += experienceStore.gateYaw * gate;
+    // Closed, the viewer follows the page's pose, so it opens on it; open, it takes over pose, framing and turn.
+    if (viewer === 0) experienceStore.viewerPose = viewerPoseOf(placement.cycle, placement.explode);
+    else {
+      blendViewer(placement, viewer, experienceStore.viewerPose, view.width / view.height, experienceStore.viewerZoom);
+      placement.rotationX += experienceStore.viewerPitch * viewer;
+      placement.rotationY += experienceStore.viewerYaw * viewer;
+    }
     writePose(target, placement.cycle, placement.explode, experienceStore.motionTime);
     // The core tap's light (#47): a pulse that eases out, or a plain on/off without motion.
     const flash = coreFlash(performance.now() - core.flashAt, experienceStore.reducedMotion || experienceStore.userPaused);
@@ -241,7 +256,7 @@ export function CompilerMachine({ quality, onBuilt, onFailure }: {
     }
     // Crossing between columns the camera eases back a little: the model travels as a smaller object and
     // regains its size on arrival.
-    const crossing = experienceStore.region < 1 ? 4 * experienceStore.side * (1 - experienceStore.side) : 0;
+    const crossing = experienceStore.region < 1 ? 4 * experienceStore.side * (1 - experienceStore.side) * (1 - viewer) : 0;
     camera.position.set(placement.cameraX, placement.cameraY, placement.cameraZ * (1 + 0.18 * crossing));
     camera.lookAt(0, placement.lookY, 0);
     // R3F wraps the canvas in its own div: the stage offset is the shell's (below the band header on phones).

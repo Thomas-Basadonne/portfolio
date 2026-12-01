@@ -1,0 +1,72 @@
+/*
+ * Full-screen viewer (MOB-02b #105). Loaded with the visual chunk: the page's first paint does not pay for it.
+ * The canvas covers the viewport as on the gate (`body.is-gating`, index.css); while the viewer is open its stage rises
+ * above the page and its chrome, on a dark ground that fades in with the travel.
+ */
+/* The way in: the pause control's look (motion-control.css), in the band's other corner (scene-stages.css). */
+.viewer-control {
+  position: absolute;
+  z-index: 4;
+  right: 0.75rem;
+  bottom: calc(0.75rem + var(--band-cut, 0px));
+  display: grid;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  place-items: center;
+  color: var(--bone);
+  background: var(--graphite);
+  border: 1px solid var(--bone-dim);
+  cursor: pointer;
+  pointer-events: auto;
+}
+.viewer-control:hover { border-color: var(--signal); }
+.viewer-control:focus-visible { outline: 2px solid var(--bone); outline-offset: 3px; }
+
+/*
+ * The stage lives in <main>, whose stacking context sits under the HUD and the chapter dock: while the viewer is open
+ * <main> rises above them, its stage above the text (side-by-side layouts) and the band's own controls step aside.
+ */
+body.is-viewing main,
+body.is-viewing .scene-staged .scene-stage { z-index: calc(var(--layer-dialog) - 1); }
+body.is-viewing .scene-stage :is(.motion-control, .viewer-control) { visibility: hidden; }
+body.is-viewing .scene-staged .scene-stage .webgl-shell {
+  background: var(--graphite);
+  transition: opacity 0.6s, background-color 0.4s;
+}
+
+.model-viewer {
+  position: fixed;
+  z-index: var(--layer-dialog);
+  inset: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  gap: 0.75rem;
+  padding: max(0.75rem, env(safe-area-inset-top)) max(0.75rem, env(safe-area-inset-right))
+    max(0.75rem, env(safe-area-inset-bottom)) max(0.75rem, env(safe-area-inset-left));
+  color: var(--bone);
+  /* The dialog keeps every touch: no page scroll or zoom under the model. */
+  touch-action: none;
+  transition: opacity 0.3s;
+}
+.model-viewer.is-leaving { opacity: 0; }
+.model-viewer__surface { position: absolute; inset: 0; cursor: grab; }
+.model-viewer__surface:active { cursor: grabbing; }
+.model-viewer__bar,
+.model-viewer__note { position: relative; margin: 0; }
+.model-viewer__bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.model-viewer h2 { margin: 0; }
+.model-viewer__note { color: var(--bone-dim); pointer-events: none; }
+.model-viewer__pose { display: flex; gap: 0.5rem; }
+.model-viewer button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 0.9rem;
+  color: var(--bone);
+  font: inherit;
+  background: var(--graphite);
+  border: 1px solid var(--bone-dim);
+  cursor: pointer;
+}
+.model-viewer button[aria-pressed="true"] { color: var(--graphite); background: var(--bone); }
+.model-viewer button:focus-visible { outline: 2px solid var(--bone); outline-offset: 3px; }

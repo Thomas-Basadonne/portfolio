@@ -111,6 +111,8 @@ export default function App() {
   const [userPaused, setUserPaused] = useState(false);
   const [stageNode, setStageNode] = useState<HTMLDivElement | null>(null);
   const [selectedCaseId, setSelectedCaseId] = useState<string | null>(null);
+  // The full-screen viewer (#105) is a modal over the page: the page is inert while it is open.
+  const [viewerOpen, setViewerOpen] = useState(false);
   const selectedCase = content.caseStudies.find((entry) => entry.id === selectedCaseId) ?? null;
   const siteRef = useRef<HTMLDivElement>(null);
   const caseTriggerRef = useRef<HTMLElement | null>(null);
@@ -305,7 +307,7 @@ export default function App() {
     };
   }, [entered, gate, mountCanvas, phase, visualFailed]);
 
-  const backgroundBlocked = !entered || selectedCase !== null;
+  const backgroundBlocked = !entered || selectedCase !== null || viewerOpen;
   const { ui } = content;
   // One pause control: in the stage corner, or in the HUD tools on short landscape phones (SYS-03b #85).
   const motionInHud = useMediaQuery(SHORT_LANDSCAPE_QUERY);
@@ -343,6 +345,9 @@ export default function App() {
               <ExperienceCanvas
                 onReady={visualReady}
                 onFailure={visualFailed}
+                locale={locale}
+                viewerAvailable={entered && phase === "ready"}
+                onViewer={setViewerOpen}
               />
             </Suspense>
           </VisualLayerBoundary>,
