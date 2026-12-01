@@ -133,7 +133,9 @@ test("the phone's back button closes the viewer and stays on the page", async ({
   expect(await page.evaluate(() => (window.history.state as { tbViewer?: boolean } | null)?.tbViewer ?? false)).toBe(false);
 });
 
-test("a drag turns the model within the pitch limit, keys turn and zoom it a step, Reset view brings it back", async ({ page }) => {
+test("a drag turns the model within the pitch limit, and Reset view brings it back", async ({ page, browserName }) => {
+  // Measured: Playwright's Firefox with touch emulation sends the mouse as mouse events only, no pointer events.
+  test.skip(browserName === "firefox", "no pointer events from the emulated mouse in Firefox with touch");
   await enter(page);
   await openViewer(page);
   await expect(viewer(page)).toHaveAttribute("data-view", "0.00 0.00 1.00 0.00");
@@ -142,20 +144,25 @@ test("a drag turns the model within the pitch limit, keys turn and zoom it a ste
   await page.mouse.move(255, 420, { steps: 6 });
   await page.mouse.move(255, 820, { steps: 6 });
   await page.mouse.up();
-  await expect.poll(async () => (await view(page)).pitch).toBe(1.1);
-  const dragged = await view(page);
-  expect(dragged.yaw).toBeCloseTo(60 * 0.0085, 1);
   // 400 px down would be 2.2 rad: the pitch stops at its limit.
-  expect(dragged.pitch).toBe(1.1);
-
+  await expect.poll(async () => (await view(page)).pitch).toBe(1.1);
+  expect((await view(page)).yaw).toBeCloseTo(60 * 0.0085, 1);
   await page.getByRole("button", { name: "Reset view" }).click();
   await expect(viewer(page)).toHaveAttribute("data-view", "0.00 0.00 1.00 0.00");
+});
+
+test("keys turn and zoom the model a step, within the zoom limits, and 0 resets it", async ({ page }) => {
+  await enter(page);
+  await openViewer(page);
   await page.getByRole("button", { name: "Reset view" }).focus();
   await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowUp");
   await page.keyboard.press("+");
-  await expect.poll(() => view(page)).toMatchObject({ yaw: 0.26, zoom: 1.25 });
+  await expect.poll(() => view(page)).toMatchObject({ yaw: 0.26, pitch: -0.26, zoom: 1.25 });
   for (let step = 0; step < 8; step += 1) await page.keyboard.press("+");
   await expect.poll(async () => (await view(page)).zoom).toBe(3);
+  for (let step = 0; step < 8; step += 1) await page.keyboard.press("-");
+  await expect.poll(async () => (await view(page)).zoom).toBe(1);
   await page.keyboard.press("0");
   await expect(viewer(page)).toHaveAttribute("data-view", "0.00 0.00 1.00 0.00");
 });
