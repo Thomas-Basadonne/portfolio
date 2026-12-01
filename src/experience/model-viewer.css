@@ -56,8 +56,11 @@ body.is-viewing .scene-staged .scene-stage .webgl-shell {
 .model-viewer__note { position: relative; margin: 0; }
 .model-viewer__bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
 .model-viewer h2 { margin: 0; }
-.model-viewer__note { color: var(--bone-dim); pointer-events: none; }
-.model-viewer__pose { display: flex; gap: 0.5rem; }
+.model-viewer__note { color: var(--bone-dim); text-align: center; pointer-events: none; }
+/* Closed | Exploded: one segmented control, the reset at the other end of the row. */
+.model-viewer__pose { display: flex; }
+.model-viewer__pose button + button { border-left: 0; }
+.model-viewer .model-viewer__close { padding: 0; font-size: 1.5rem; line-height: 1; }
 .model-viewer button {
   min-width: 44px;
   min-height: 44px;

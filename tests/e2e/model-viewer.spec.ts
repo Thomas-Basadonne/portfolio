@@ -22,8 +22,9 @@ async function enter(page: Page, reducedMotion = true) {
   await expect(page.locator("[data-visual-ready]")).toBeAttached({ timeout: SCENE_TIMEOUT });
 }
 
-const control = (page: Page) => page.getByRole("button", { name: "Inspect the model full screen" });
-const viewer = (page: Page) => page.getByRole("dialog", { name: "Instrument TB–001" });
+// By class: the same helpers serve both languages; the accessible names are asserted where they are in English.
+const control = (page: Page) => page.locator(".viewer-control");
+const viewer = (page: Page) => page.locator(".model-viewer");
 
 /**
  * A tap, as on the phone. `locator.click()` first scrolls its target into view, and for a control in the sticky band
@@ -79,7 +80,9 @@ test("the viewer covers the screen over an inert page and gives it back where it
   const scroll = await page.evaluate(() => window.scrollY);
   const before = await page.locator(".webgl-shell canvas").boundingBox();
 
+  await expect(control(page)).toHaveAccessibleName("Inspect the model full screen");
   await openViewer(page);
+  await expect(page.getByRole("dialog", { name: "Instrument TB–001" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Close", exact: true })).toBeFocused();
   await expect(page.locator(".site-shell")).toHaveAttribute("inert", "");
   // One canvas, now over the whole viewport, at the mid tier's pixel ratio.
@@ -192,10 +195,47 @@ test("focus stays in the viewer", async ({ page }) => {
   const names: string[] = [];
   for (let step = 0; step < 5; step += 1) {
     await page.keyboard.press("Tab");
-    names.push(await page.evaluate(() => document.activeElement?.textContent?.trim() ?? ""));
+    names.push(await page.evaluate(() => document.activeElement?.getAttribute("aria-label") ?? document.activeElement?.textContent?.trim() ?? ""));
   }
-  expect(names).toEqual(["Closed", "Exploded", "Reset view", "Close ×", "Closed"]);
+  expect(names).toEqual(["Closed", "Exploded", "Reset view", "Close", "Closed"]);
 });
+
+/*
+ * Thomas, iPhone test (01/12/2026): the gestures' hint ran on two lines in Italian, over the pose row. It is one line,
+ * centred, in both languages on the phones with Safari's bars shown (390×664, 375×548), and no row of the viewer
+ * overlaps another.
+ */
+for (const viewport of [{ width: 390, height: 664 }, { width: 375, height: 548 }]) {
+  test.describe(`at ${viewport.width}×${viewport.height}`, () => {
+  test.use({ viewport });
+  for (const lang of ["en", "it"] as const) {
+    test(`the viewer's rows stand apart and its hint is one line, ${lang}`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.addInitScript(() => window.sessionStorage.setItem("tb:entry-seen", "1"));
+      await page.goto(`/?lang=${lang}`);
+      await requireWebGL(page);
+      await expect(page.locator("[data-visual-ready]")).toBeAttached({ timeout: SCENE_TIMEOUT });
+      await openViewer(page);
+      const rows = await page.locator(".model-viewer").evaluate((dialog) => {
+        const box = (selector: string) => dialog.querySelector(selector)!.getBoundingClientRect();
+        const note = dialog.querySelector(".model-viewer__note")!;
+        return {
+          header: box("header"), stage: box(".model-viewer__box"), note: box(".model-viewer__note"), footer: box("footer"),
+          lineHeight: parseFloat(getComputedStyle(note).lineHeight),
+        };
+      });
+      expect(rows.note.height).toBeLessThanOrEqual(rows.lineHeight + 1);
+      expect(rows.header.bottom).toBeLessThanOrEqual(rows.stage.top);
+      expect(rows.stage.bottom).toBeLessThanOrEqual(rows.note.top);
+      expect(rows.note.bottom).toBeLessThanOrEqual(rows.footer.top);
+      expect(rows.footer.bottom).toBeLessThanOrEqual(viewport.height);
+      // The pose row is one row: its buttons share a top edge.
+      const tops = await page.locator(".model-viewer footer button").evaluateAll((buttons) => buttons.map((button) => Math.round(button.getBoundingClientRect().top)));
+      expect(new Set(tops).size).toBe(1);
+    });
+  }
+  });
+}
 
 test("a pinch zooms between the fitted view and three times closer", async ({ page, browserName }) => {
   test.skip(browserName !== "chromium", "two-finger touch is dispatched through the Chrome DevTools Protocol");

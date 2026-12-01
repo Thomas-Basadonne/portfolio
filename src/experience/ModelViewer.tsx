@@ -16,7 +16,8 @@ const TEXT = {
   en: {
     open: "Inspect the model full screen",
     title: "Instrument TB–001",
-    note: "Drag to turn · two fingers or + and − to zoom · arrow keys turn it a step",
+    note: "Drag to turn · pinch to zoom",
+    keys: "Keyboard: the arrow keys turn it a step, + and − zoom, 0 resets the view.",
     close: "Close",
     pose: "Pose",
     closed: "Closed",
@@ -26,7 +27,8 @@ const TEXT = {
   it: {
     open: "Ispeziona il modello a tutto schermo",
     title: "Strumento TB–001",
-    note: "Trascina per girare · due dita o + e − per lo zoom · le frecce lo girano a passi",
+    note: "Trascina per girare · due dita per lo zoom",
+    keys: "Da tastiera: le frecce lo girano a passi, + e − per lo zoom, 0 ripristina la vista.",
     close: "Chiudi",
     pose: "Posa",
     closed: "Chiuso",
@@ -293,18 +295,22 @@ export function ModelViewer({ locale, onClosed }: { locale: Locale; onClosed: ()
       role="dialog"
       aria-modal="true"
       aria-labelledby="model-viewer-title"
-      aria-describedby="model-viewer-note"
+      aria-describedby="model-viewer-note model-viewer-keys"
       inert={leaving || undefined}
     >
       <div ref={surface} className="model-viewer__surface" aria-hidden="true" />
       <header className="model-viewer__bar">
         <h2 id="model-viewer-title" className="mono-label">{t.title}</h2>
-        <button ref={closeButton} type="button" onClick={() => actions.current.close()}>
-          {t.close} <span aria-hidden="true">×</span>
+        {/* A cross, not a word: «Chiudi» beside «Chiuso» read as the same control. */}
+        <button ref={closeButton} className="model-viewer__close" type="button" aria-label={t.close} title={t.close}
+          onClick={() => actions.current.close()}>
+          <span aria-hidden="true">×</span>
         </button>
       </header>
       <div ref={box} className="model-viewer__box" />
+      {/* One line on the phone: the touch gestures. The keys are for a screen reader or a tablet's keyboard. */}
       <p id="model-viewer-note" className="model-viewer__note mono-label">{t.note}</p>
+      <p id="model-viewer-keys" className="visually-hidden">{t.keys}</p>
       <footer className="model-viewer__bar">
         <div className="model-viewer__pose" role="group" aria-label={t.pose}>
           <button type="button" aria-pressed={pose === 0} onClick={() => actions.current.pose(0)}>{t.closed}</button>
