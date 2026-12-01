@@ -15,6 +15,23 @@ export async function requireWebGL(page: Page) {
 }
 
 /**
+ * Whether the scene draws on a software rasterizer, by the name of a plain context (the scene's own has no caveat
+ * flag): same rule as `isSoftwareRenderer()`. The full-screen viewer draws at density 1 there (#105, #107).
+ */
+export async function drawsInSoftware(page: Page) {
+  const renderer = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    const gl = canvas.getContext("webgl2") || canvas.getContext("webgl");
+    if (!gl) return "";
+    const name = String(gl.getParameter(gl.RENDERER) ?? "");
+    if (!/^webkit webgl$/i.test(name)) return name;
+    const info = gl.getExtension("WEBGL_debug_renderer_info");
+    return info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : "";
+  });
+  return isSoftwareRenderer(renderer);
+}
+
+/**
  * Whether this profile gets the live gate (#17): accelerated WebGL on a hardware renderer, same probe as
  * `webglRenderer(true)` and same rule as `gateMode()`. Headless Chromium renders with SwiftShader (locally and on
  * CI): it gets the poster.

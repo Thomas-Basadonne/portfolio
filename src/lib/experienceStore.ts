@@ -61,6 +61,18 @@ export const experienceStore = {
   readoutNote: false,
   /** Work rows (#21): 1 while a case row has the pointer or keyboard focus; the frame loop springs the turn to it. */
   inspectTarget: 0,
+  /**
+   * Full-screen viewer (MOB-02b #105). `viewer` blends the framing like `gate`: 1 = the Compiler centred in
+   * `viewerBox` (viewport px), 0 = its place in the page. On top of the chapter's orientation, the visitor's turn
+   * (`viewerYaw`/`viewerPitch`, radians) and zoom; `viewerPose` runs closed (0) → operational (0.5) → exploded (1),
+   * and follows the chapter's state while the viewer is closed, so it opens on the pose the page shows.
+   */
+  viewer: 0,
+  viewerYaw: 0,
+  viewerPitch: 0,
+  viewerZoom: 1,
+  viewerPose: 0,
+  viewerBox: { x: 0, y: 0, width: 1, height: 1 },
 };
 
 export const clamp01 = (value: number) => Math.min(1, Math.max(0, value));

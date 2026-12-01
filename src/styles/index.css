@@ -1874,7 +1874,8 @@ main {
   .entry-sequence {
     grid-template: minmax(0, 1fr) auto auto / minmax(0, 1fr);
     gap: 1.25rem;
-    padding-top: calc(max(0.75rem, env(safe-area-inset-top)) + 4.25rem);
+    /* Under the gate bar, which keeps the name and the role on two lines (54px at 390): the same 7px clearance. */
+    padding-top: calc(max(0.75rem, env(safe-area-inset-top)) + 3.8rem);
   }
 
   .gate-bar__identity {
@@ -1915,6 +1916,32 @@ main {
 
   .calibrate-button {
     width: auto;
+    /* Phones (Thomas, 01/12/2026): 56px instead of 84, the space goes to the instrument. */
+    min-height: 3.5rem;
+    padding-block: 0.75rem;
+  }
+
+  /*
+   * A compact header row on phones (Thomas, 01/12/2026): 46px instead of 61. The 44px targets stay; what goes is the
+   * padding around them and the switch's own top and bottom borders, doubled by the tools' frame. The portrait band
+   * (scene-stages.css) starts under the row: 46px plus the same 7px clearance as before.
+   */
+  :root {
+    --hud-row: 3.35rem;
+  }
+
+  .hud__tools,
+  .gate-bar__tools {
+    padding-block: 0;
+  }
+
+  .lang-switch {
+    border-block: 0;
+  }
+
+  .hud__identity,
+  .gate-bar__identity {
+    padding-block: 0.2rem;
   }
 
   .hud__recalibrate span,

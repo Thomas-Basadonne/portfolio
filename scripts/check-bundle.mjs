@@ -10,9 +10,11 @@ const dist = new URL("../dist", import.meta.url);
 // CSS retains #76's separate 42,000-byte allowance for the boot loader and entry gate, raised to 42,500 for the
 // Work rows and the portrait-phone first screens (#81, PR #87): Thomas confirmed it on 2026-11-18; raised to 42,800 for
 // the model readout (#20) on 2026-11-23, after a coverage audit found nothing to recover, then to 43,200 with #47 the
-// same day (Thomas: room after the Method chapter). See docs/PERFORMANCE.md (Budgets).
+// same day (Thomas: room after the Method chapter). See docs/PERFORMANCE.md (Budgets). The total JS was raised to 353,500
+// for the full-screen viewer (MOB-02b #105) on 2026-12-01 (Thomas), with the bytes to win back in #106, then to 353,600
+// the same day for its CI fix (software rasterizer at density 1, focus on the commit that lifts inert).
 // Measurements and the explicit trade-offs: docs/DEPENDENCY_BUDGETS.md and docs/PERFORMANCE.md.
-const limits = { entryJs: 99_500, visualJs: 255_000, css: 43_200, totalJs: 351_000 };
+const limits = { entryJs: 99_500, visualJs: 255_000, css: 43_200, totalJs: 353_600 };
 
 async function filesIn(directory) {
   const entries = await readdir(directory, { withFileTypes: true });

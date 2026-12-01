@@ -107,9 +107,10 @@
  * the reading flow scrolls beneath it, chapter after chapter with no empty screens.
  */
 @media (max-width: 1080px) and (orientation: portrait) {
-  /* The band measure lives on the shell, so engines without :has() still get a sized band. */
+  /* The band measure lives on the shell, so engines without :has() still get a sized band. The band starts under the
+     header row: --hud-row is its height plus a 7px clearance, compact on phones (index.css). */
   .scene-staged[data-scene-layout] {
-    --band-header: calc(max(0.75rem, env(safe-area-inset-top)) + 4.25rem);
+    --band-header: calc(max(0.75rem, env(safe-area-inset-top)) + var(--hud-row, 4.25rem));
     --band-height: calc(var(--band-header) + 32svh);
     /* Reading band (#49): the layout keeps --band-height; the band is only clipped to this height while reading. */
     --band-read: calc(var(--band-header) + 18svh);
@@ -150,7 +151,7 @@
   /* Progressive enhancement: the root owns the inset (focus scrolling included) where :has() exists. */
   @supports selector(:has(*)) {
     :root:has(.scene-staged[data-scene-layout]) {
-      --band-header: calc(max(0.75rem, env(safe-area-inset-top)) + 4.25rem);
+      --band-header: calc(max(0.75rem, env(safe-area-inset-top)) + var(--hud-row, 4.25rem));
       --band-height: calc(var(--band-header) + 32svh);
       --reading-top: calc(var(--band-height) + 1rem);
     }

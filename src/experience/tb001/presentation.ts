@@ -204,3 +204,34 @@ export function writePresentation(target: ReturnType<typeof createPresentation>,
   target.lookY = 0;
   return target;
 }
+
+/**
+ * Full-screen viewer (MOB-02b #105). Its pose runs along the mechanism, closed (0) → operational (0.5) → exploded (1),
+ * so the teardown still only runs at full cycle; `viewerPoseOf` maps a chapter's state onto that path.
+ */
+export const viewerCycle = (pose: number) => clamp01(2 * pose);
+export const viewerExplode = (pose: number) => clamp01(2 * pose - 1);
+export const viewerPoseOf = (cycle: number, explode: number) => (explode > 0 ? 0.5 + explode / 2 : cycle / 2);
+
+/**
+ * Blends a chapter placement toward the viewer's by `amount` (0 = the page, 1 = the viewer). The viewer centres the
+ * model and fits the camera to the envelope's bounding sphere, not to its silhouette: whatever turn the visitor gives
+ * it stays in frame and never moves the camera. `zoom` > 1 brings the camera closer.
+ */
+export function blendViewer(target: ReturnType<typeof createPresentation>, amount: number, pose: number, aspect: number, zoom: number) {
+  if (amount <= 0) return target;
+  const cycle = viewerCycle(pose), explode = viewerExplode(pose);
+  sampleSupport(explode > 0 ? TEARDOWN_SUPPORT : CYCLE_SUPPORT, explode > 0 ? explode : cycle);
+  // Between two tabulated angles the support may exceed both samples by up to 1/cos(step/2).
+  const radius = Math.max(...support) / Math.cos(ANGLE_STEP / 2);
+  const distance = radius / (FILL * Math.sin(Math.atan(TAN_HALF_FOV * Math.min(1, aspect)))) / zoom;
+  const mix = (from: number, to: number) => from + (to - from) * amount;
+  target.cycle = mix(target.cycle, cycle);
+  target.explode = mix(target.explode, explode);
+  // The teardown lies along the long side of the screen, as in the chapters.
+  target.rotationZ = mix(target.rotationZ, Math.atan2(1, aspect ** 4) * smoothRange(explode, 0, 0.45));
+  target.x = mix(target.x, 0);
+  target.y = mix(target.y, 0);
+  target.cameraZ = mix(target.cameraZ, distance);
+  return target;
+}
