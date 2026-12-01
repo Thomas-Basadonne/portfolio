@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { requireWebGL } from "./webgl";
+import { drawsInSoftware, requireWebGL } from "./webgl";
 
 /*
  * MOB-02b (#105): the Compiler at full screen on a touch phone. The way in is a control in the band's lower right
@@ -85,12 +85,13 @@ test("the viewer covers the screen over an inert page and gives it back where it
   await expect(page.getByRole("dialog", { name: "Instrument TB–001" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Close", exact: true })).toBeFocused();
   await expect(page.locator(".site-shell")).toHaveAttribute("inert", "");
-  // One canvas, now over the whole viewport, at the mid tier's pixel ratio.
+  // One canvas, now over the whole viewport, at the mid tier's pixel ratio; at 1 on a software rasterizer, where 2 held
+  // the page for seconds a frame (headless Chromium, SwiftShader: #107).
   const canvas = await page.locator(".webgl-shell canvas").evaluate((element: HTMLCanvasElement) => {
     const box = element.getBoundingClientRect();
     return { width: box.width, height: box.height, scale: element.width / box.width };
   });
-  expect(canvas).toEqual({ width: 390, height: 844, scale: 2 });
+  expect(canvas).toEqual({ width: 390, height: 844, scale: (await drawsInSoftware(page)) ? 1 : 2 });
   // Painted above the page's chrome: <main> (the stage's stacking context) rises over the HUD and the chapter dock,
   // and the band's own controls step aside.
   const layers = await page.evaluate(() => {
@@ -112,12 +113,25 @@ test("the viewer covers the screen over an inert page and gives it back where it
   expect(layers.main).toBeGreaterThan(Math.max(layers.hud, layers.dock));
   expect([layers.pause, layers.way]).toEqual([true, true]);
 
+  // Focus moves in the commit that lifts the page's inert, not on a later frame: a busy main thread ran that frame
+  // first, on a control that could not take focus yet, and focus was lost (CI, #107).
+  await page.evaluate(() => {
+    const shell = document.querySelector(".site-shell")!;
+    const observer = new MutationObserver(() => {
+      if (shell.hasAttribute("inert")) return;
+      observer.disconnect();
+      document.body.dataset.focusOnLift = document.activeElement?.className ?? "";
+    });
+    observer.observe(shell, { attributes: true, attributeFilter: ["inert"] });
+  });
   await page.keyboard.press("Escape");
   await expect(viewer(page)).toBeHidden();
+  await expect(page.locator("body")).toHaveAttribute("data-focus-on-lift", "viewer-control");
   await expect(control(page)).toBeFocused();
   await expect(page.locator(".site-shell")).not.toHaveAttribute("inert", "");
   expect(await page.evaluate(() => window.scrollY)).toBe(scroll);
-  expect(await page.locator(".webgl-shell canvas").boundingBox()).toEqual(before);
+  // The canvas leaves the viewport for its band box on the scene's next frame (the cover, as on the gate).
+  await expect.poll(() => page.locator(".webgl-shell canvas").boundingBox()).toEqual(before);
   expect(await page.evaluate(() => document.body.classList.contains("is-gating") || document.body.classList.contains("is-viewing"))).toBe(false);
 });
 
@@ -144,8 +158,10 @@ test("a drag turns the model within the pitch limit, and Reset view brings it ba
   await expect(viewer(page)).toHaveAttribute("data-view", "0.00 0.00 1.00 0.00");
   await page.mouse.move(195, 420);
   await page.mouse.down();
-  await page.mouse.move(255, 420, { steps: 6 });
-  await page.mouse.move(255, 820, { steps: 6 });
+  // Two moves a leg: on a software compositor each move waits for a frame of the full-viewport layer at the phone's
+  // density 3 (~2 s on CI's 2 CPUs, at any canvas density: measured in Docker, #107). The turn is the same.
+  await page.mouse.move(255, 420, { steps: 2 });
+  await page.mouse.move(255, 820, { steps: 2 });
   await page.mouse.up();
   // 400 px down would be 2.2 rad: the pitch stops at its limit.
   await expect.poll(async () => (await view(page)).pitch).toBe(1.1);

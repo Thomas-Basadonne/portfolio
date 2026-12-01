@@ -60,18 +60,22 @@ export function webglRenderer(accelerated = false): string | null {
     const canvas = document.createElement("canvas");
     const attributes: WebGLContextAttributes = { failIfMajorPerformanceCaveat: accelerated };
     const gl = canvas.getContext("webgl2", attributes) || canvas.getContext("webgl", attributes);
-    if (!gl) return null;
-    // A context whose name cannot be read is still WebGL, of unknown renderer.
-    try {
-      const name = String(gl.getParameter(gl.RENDERER) ?? "");
-      if (!/^webkit webgl$/i.test(name)) return name;
-      const info = gl.getExtension("WEBGL_debug_renderer_info");
-      return info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : "";
-    } catch {
-      return "";
-    }
+    return gl ? contextRenderer(gl) : null;
   } catch {
     return null;
+  }
+}
+
+/** The renderer's name for a context already made (the scene's own, #105); "" when it cannot be read. */
+export function contextRenderer(gl: WebGLRenderingContext | WebGL2RenderingContext): string {
+  // A context whose name cannot be read is still WebGL, of unknown renderer.
+  try {
+    const name = String(gl.getParameter(gl.RENDERER) ?? "");
+    if (!/^webkit webgl$/i.test(name)) return name;
+    const info = gl.getExtension("WEBGL_debug_renderer_info");
+    return info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : "";
+  } catch {
+    return "";
   }
 }
 

@@ -1,6 +1,8 @@
-import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { experienceStore, type RenderQuality } from "../lib/experienceStore";
+import { contextRenderer } from "../lib/experienceState";
+import { isSoftwareRenderer } from "../lib/gatePolicy";
 import { capabilityQuality, createFrameMonitor, FRAME_WINDOW, lowerDprCap, MID_DPR_STEPS, QUALITY_TIERS, slowFrameMs } from "../lib/qualityPolicy";
 import { MOTION_RATES } from "../lib/motionPolicy";
 import { reportClientError } from "../lib/reportClientError";
@@ -112,8 +114,13 @@ export function ExperienceCanvas({ onReady, onFailure, locale, viewerAvailable, 
   // band's and steps down only while it is open, so a slow full screen does not leave the band blurred after it.
   const [viewing, setViewing] = useState(false);
   const [viewerCap, setViewerCap] = useState<number>(MID_DPR_STEPS[0]);
-  const cap = viewing ? viewerCap : dprCap;
-  const dpr: [number, number] = quality === "mid" ? [tier.dpr[0], Math.min(tier.dpr[1], cap)] : [...tier.dpr];
+  // A software rasterizer (no GPU, a blocklisted one) draws the full screen at density 1, about the band's pixels at 2:
+  // at 2 each frame held the page for seconds (SwiftShader on CI, #107), as the live gate did (gatePolicy).
+  // Known once the context is made, before the viewer can open: a ref, read when `viewing` changes.
+  const software = useRef(false);
+  const cap = viewing ? (software.current ? 1 : viewerCap) : dprCap;
+  // The caps only move in mid (high and low decline by tier): 2 elsewhere, above every tier's own top.
+  const dpr: [number, number] = [tier.dpr[0], Math.min(tier.dpr[1], cap)];
   const measuring = quality === "high" || (quality === "mid" && lowerDprCap(cap) !== null);
   const offerViewer = useMediaQuery(VIEWER_QUERY) && viewerAvailable;
   const viewerControl = useRef<HTMLButtonElement>(null);
@@ -121,9 +128,14 @@ export function ExperienceCanvas({ onReady, onFailure, locale, viewerAvailable, 
     if (open) setViewerCap(dprCap);
     setViewing(open);
     onViewer(open);
-    // Back on the page, focus returns to the way in.
-    if (!open) window.requestAnimationFrame(() => viewerControl.current?.focus({ preventScroll: true }));
   };
+  // Back on the page, focus returns to the way in: in the commit that lifts the page's inert, not on a later frame,
+  // which a busy main thread can run before that commit, on a control that cannot take focus yet (#107).
+  const wasViewing = useRef(false);
+  useLayoutEffect(() => {
+    if (wasViewing.current && !viewing) viewerControl.current?.focus({ preventScroll: true });
+    wasViewing.current = viewing;
+  }, [viewing]);
 
   useEffect(() => {
     const viewport = window.matchMedia("(max-width: 760px)");
@@ -163,6 +175,7 @@ export function ExperienceCanvas({ onReady, onFailure, locale, viewerAvailable, 
               onFailure();
             };
             gl.domElement.dataset.contextGuard = "ready";
+            software.current = isSoftwareRenderer(contextRenderer(gl.getContext()));
             gl.domElement.addEventListener(
               "webglcontextlost",
               (event) => {

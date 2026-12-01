@@ -245,6 +245,11 @@ cap of its own: it starts from the band's, steps down only while the viewer is o
 full screen does not leave the band blurred after it. On an iPhone 14 (Thomas, 01/12) the full screen was fluid; no
 frame-time figures were kept for it.
 
+#107 (01/12, CI of #105: SwiftShader held the page for seconds a frame at full screen): a software rasterizer draws the
+viewer at density 1, and focus returns to the way in on the commit that lifts the page's inert. Visual JS 253,366 →
+**253,468** gzip, entry JS 99,176 → **99,184**, total 353,423 → **353,533**. Total JS 353,500 → **353,600** (Thomas,
+01/12/2026), the bytes added to #106. Margins: entry 316 B, visual 1,532 B, total 67 B.
+
 Total JS 330,000 → **331,000** gzip (owner, 13/11): the software-renderer probe took it to 330,116 (entry 88,118,
 limit 90,000; visual chunk 241,998). The +0.3% is spent on #17; the next feature (#47) has to make its own room.
 
